@@ -37,6 +37,8 @@ public final class ClientModules {
                     value -> edit(() -> s().hud.overlay.enabled = value)),
             new ClientModule("music", HUD, Icons.HUD, () -> s().hud.music.enabled,
                     value -> edit(() -> s().hud.music.enabled = value)),
+            new ClientModule("keystrokes", HUD, Icons.KEYBOARD, () -> s().hud.keystrokes.enabled,
+                    value -> edit(() -> s().hud.keystrokes.enabled = value)),
             new ClientModule("afk", HUD, Icons.CLOCK, () -> Boolean.TRUE.equals(s().afk.enabled),
                     value -> edit(() -> s().afk.enabled = value)),
             new ClientModule("keys", HUD, Icons.KEYBOARD, null, null),
@@ -121,6 +123,9 @@ public final class ClientModules {
                 binds.put(id, key);
             }
         });
+        if (UiRuntime.store() != null) {
+            UiRuntime.store().flush();
+        }
     }
 
     public static String keyName(int key) {

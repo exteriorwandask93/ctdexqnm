@@ -1,4 +1,4 @@
-# Windows PowerShell 5.1 supplies the WinRT projection. Only fixed poll tokens arrive on stdin.
+# Windows PowerShell 5.1 supplies the WinRT projection. Commands and metadata travel over stdin/stdout.
 $ErrorActionPreference = 'Stop'
 $utf8 = [Text.UTF8Encoding]::new($false)
 $requests = [IO.StreamReader]::new([Console]::OpenStandardInput(), $utf8)
@@ -39,7 +39,18 @@ $lastCover = $null
 while ($null -ne ($request = $requests.ReadLine())) {
     try {
         $parts = $request.Split(' ')
-        if ($parts.Length -eq 2) {
+        if ($request -match '^SEEK ([0-9]+)$') {
+            if (!$session) { throw 'No session' }
+            try {
+                $timeline = $session.GetTimelineProperties()
+                $durationMs = [long]($timeline.EndTime - $timeline.StartTime).TotalMilliseconds
+                if ($durationMs -gt 0) {
+                    $positionMs = [Math]::Max(0L, [Math]::Min([long]$Matches[1], $durationMs))
+                    $ticks = $positionMs * 10000L
+                    $null = $session.TryChangePlaybackPositionAsync($ticks)
+                }
+            } catch {}
+        } elseif ($parts.Length -eq 2) {
             # Operate on the session whose metadata was displayed, not a newly focused app.
             if (!$session) { throw 'No session' }
             switch ($parts[0]) {
@@ -75,6 +86,11 @@ while ($null -ne ($request = $requests.ReadLine())) {
                 $elapsed = ([DateTimeOffset]::UtcNow - $timeline.LastUpdatedTime).TotalMilliseconds
                 $track.position += [long]([Math]::Max(0.0, $elapsed) * $rate)
             }
+        } catch {}
+        $track.canSeek = $track.duration -gt 0
+        try {
+            $allowed = $playback.Controls.IsPlaybackPositionEnabled
+            if ($null -ne $allowed) { $track.canSeek = $track.canSeek -and $allowed }
         } catch {}
         if ($request -eq 'cover' -and $media.Thumbnail) {
             $key = $session.SourceAppUserModelId + [char]0 + $media.Title + [char]0 + $media.Artist

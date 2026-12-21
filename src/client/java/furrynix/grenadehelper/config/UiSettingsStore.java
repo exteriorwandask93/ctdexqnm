@@ -126,7 +126,6 @@ public final class UiSettingsStore {
         if (dirtySince < 0) {
             return;
         }
-        dirtySince = -1L;
         save();
     }
 
@@ -139,12 +138,19 @@ public final class UiSettingsStore {
         try {
             Files.createDirectories(path.getParent());
             JsonObject serialized = GSON.toJsonTree(settings).getAsJsonObject();
-            JsonObject merged = deepMerge(rawRoot.deepCopy(), serialized);
-            rawRoot = merged;
+            JsonObject merged = rawRoot.deepCopy();
+            // Bind IDs are map entries, not forward-compatible fields. Missing entries were removed.
+            if (merged.get("theme") instanceof JsonObject theme) {
+                theme.remove("moduleBinds");
+            }
+            deepMerge(merged, serialized);
             Path temp = path.resolveSibling(path.getFileName() + ".tmp");
             Files.writeString(temp, GSON.toJson(merged), StandardCharsets.UTF_8);
             Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
+            rawRoot = merged;
+            dirtySince = -1L;
         } catch (IOException ignored) {
+            dirtySince = clock.getAsLong();
         }
     }
 
@@ -167,7 +173,7 @@ public final class UiSettingsStore {
     }
 
     /** Copies known values over the original document so keys unknown to this version survive a save. */
-    private static JsonObject deepMerge(JsonObject target, JsonObject source) {
+    private static void deepMerge(JsonObject target, JsonObject source) {
         for (Map.Entry<String, JsonElement> entry : source.entrySet()) {
             JsonElement existing = target.get(entry.getKey());
             JsonElement value = entry.getValue();
@@ -177,6 +183,5 @@ public final class UiSettingsStore {
                 target.add(entry.getKey(), value);
             }
         }
-        return target;
     }
 }

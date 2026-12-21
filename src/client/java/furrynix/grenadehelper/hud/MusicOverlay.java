@@ -19,6 +19,7 @@ import furrynix.grenadehelper.ui.core.GlassRenderer;
 import furrynix.grenadehelper.ui.core.Icons;
 import furrynix.grenadehelper.ui.core.Surfaces;
 import furrynix.grenadehelper.ui.core.ThemeTokens;
+import furrynix.grenadehelper.ui.core.Tr;
 import furrynix.grenadehelper.ui.core.Tween;
 import furrynix.grenadehelper.ui.core.UiRuntime;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -37,7 +38,7 @@ import static furrynix.grenadehelper.hud.WindowsMediaBridge.COVER_SIZE;
 
 public final class MusicOverlay {
     private static final Identifier COVER = Identifier.of("furrynixclient", "music_cover");
-    private static final Track PREVIEW = new Track("Midnight", "Furrynix Client", true, 42, 100, 0, 0, null);
+    private static final Track PREVIEW = new Track("Midnight", "Furrynix Client", true, 42, 100, 0, 0, null, false);
     private static final Tween VISIBILITY = new Tween(0);
     private static final Tween LEVEL = new Tween(0);
     private static WindowsMediaBridge bridge;
@@ -66,6 +67,10 @@ public final class MusicOverlay {
             bridge = new WindowsMediaBridge(music.showCover);
         }
         Track track = bridge.sample(music.showCover);
+        if (track == null || !track.sameSong(current) || !track.canSeek()) {
+            dragging = null;
+            holdUntil = 0;
+        }
         current = track;
         boolean visible = track != null && (track.playing() || !music.hidePaused);
         VISIBILITY.toggle(visible, 260, 200, Easing.OUT_CUBIC);
@@ -89,6 +94,8 @@ public final class MusicOverlay {
         VISIBILITY.snap(0);
         LEVEL.snap(0);
         current = null;
+        dragging = null;
+        holdUntil = 0;
         displayed = null;
         hudControls = null;
         updateCover(null);
@@ -111,15 +118,151 @@ public final class MusicOverlay {
         uploaded = pixels;
     }
 
+    private static final SeekBar HUD = new SeekBar();
+    private static final SeekBar CARD = new SeekBar();
+    private static SeekBar dragging;
+    private static long previewMs;
+    private static long holdUntil;
+
+    static long seekPosition(double x, int start, int end, long duration) {
+        if (duration <= 0 || end <= start || x < start + 1) return 0;
+        if (x >= end) return duration;
+        return Math.round(Math.clamp((x - start) / (end - start), 0, 1) * duration);
+    }
+
+    static String time(long ms) {
+        long seconds = Math.max(0, ms) / 1000;
+        return seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
+    }
+
+    private static final class SeekBar {
+        private final Tween hover = new Tween(0);
+        private int left, right, y;
+        private boolean enabled;
+
+        void place(int left, int right, int y, boolean enabled) {
+            this.left = left;
+            this.right = right;
+            this.y = y;
+            this.enabled = enabled && right > left;
+        }
+
+        boolean hit(double x, double my) {
+            return enabled && current != null && current.canSeek() && x >= left - 2 && x <= right + 2 && Math.abs(my - y) <= 4;
+        }
+
+        boolean begin(double x, double my) {
+            if (!hit(x, my)) return false;
+            dragging = this;
+            move(x);
+            return true;
+        }
+
+        void move(double x) {
+            if (dragging == this && current != null) previewMs = seekPosition(x, left, right, current.duration());
+        }
+
+        void finish(double x) {
+            if (dragging != this) return;
+            move(x);
+            dragging = null;
+            holdUntil = WindowsMediaBridge.now() + 400;
+            if (bridge != null) bridge.seekTo(previewMs);
+        }
+
+        void draw(DrawContext ctx, Track track, float alpha, double mx, double my, boolean interactive) {
+            long now = WindowsMediaBridge.now();
+            boolean over = interactive && hit(mx, my);
+            boolean active = dragging == this || over;
+            float amount = hover.toggle(active, 85, 155, Easing.OUT_CUBIC);
+            long duration = track == null ? 0 : track.duration();
+            long position = duration == 0 ? 0 : dragging != null || now < holdUntil
+                    ? Math.min(duration, previewMs) : Math.round(duration * track.progress(now));
+            int tip = left + (duration == 0 ? 0 : Math.round((right - left) * (float) position / duration));
+            ThemeTokens t = ThemeTokens.current();
+            int accent = Colors.mulAlpha(t.accent, alpha);
+            int h = (this == CARD ? 2 : 1) + Math.round(amount * 2);
+            GlassRenderer.panel(ctx, left, y - h / 2, right - left, h, h / 2, Colors.mulAlpha(t.divider, alpha));
+            if (tip > left) GlassRenderer.panel(ctx, left, y - h / 2, tip - left, h, h / 2, accent);
+            if (amount > 0) {
+                int thumb = over && dragging == null ? Math.clamp((int) Math.round(mx), left, right) : tip;
+                GlassRenderer.panel(ctx, thumb - 3, y - 3, 6, 6, 3, Colors.mulAlpha(accent, amount));
+            }
+            long target = over && dragging == null ? seekPosition(mx, left, right, duration) : position;
+            var font = Fonts.Kind.BADGE;
+            int ink = Colors.mulAlpha(t.textSecondary, alpha);
+            if (this == CARD) {
+                String total = time(duration);
+                Fonts.drawCentered(ctx, time(position), font, left, y + 4, 11, ink);
+                Fonts.drawCentered(ctx, total, font, right - Fonts.width(total, font), y + 4, 11, ink);
+                if (active) Fonts.drawCenteredBoth(ctx, time(target), font, left, y + 4, right - left, 11, accent);
+            } else if (active) {
+                String label = time(target);
+                int width = Fonts.width(label, font) + 10;
+                int x = Math.clamp((int) mx - width / 2, 0, Math.max(0, ctx.getScaledWindowWidth() - width));
+                int top = y < 32 ? y + 6 : y - 31;
+                GlassRenderer.panel(ctx, x, top, width, 13, 5, Colors.withAlpha(t.shell, 245));
+                Fonts.drawCenteredBoth(ctx, label, font, x, top, width, 13, t.accentText);
+            }
+        }
+    }
+
+    public static GhComponent seekRow() {
+        return new GhComponent() {
+            @Override
+            public void layout() {
+                CARD.place(x + 3, x + w - 3, y + 5, true);
+            }
+
+            @Override
+            public boolean mouseClicked(GhMouse mouse) {
+                if (!mouse.left() || !CARD.begin(mouse.x(), mouse.y())) return false;
+                screen().captureMouse(this);
+                return true;
+            }
+
+            @Override
+            public boolean mouseDragged(GhMouse mouse, double dx, double dy) {
+                CARD.move(mouse.x());
+                return true;
+            }
+
+            @Override
+            public boolean mouseReleased(GhMouse mouse) {
+                CARD.finish(mouse.x());
+                return true;
+            }
+
+            @Override
+            public void render(GhRender r) {
+                tooltip = Tr.t(current != null && current.canSeek() ? "fc.ui.music.seek" : "fc.ui.music.no_seek");
+                trackHover(r);
+                if (CARD.hit(r.mouseX(), r.mouseY())) r.screen().requestPointer();
+                CARD.draw(r.ctx(), current, r.alpha(), r.mouseX(), r.mouseY(), true);
+            }
+        };
+    }
+
     public static void registerInput() {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             hudControls = null;
             hudPress = false;
+            HUD.enabled = false;
+            dragging = null;
             if (screen instanceof ChatScreen || screen instanceof ClientConfigScreen) {
+                ScreenEvents.remove(screen).register(owner -> {
+                    dragging = null;
+                    hudPress = false;
+                });
                 ScreenMouseEvents.allowMouseClick(screen).register((owner, click) -> {
-                    if (click.button() != 0 || hudControls == null || !interactive(owner, click.x(), click.y())) {
+                    if (click.button() != 0 || !interactive(owner, click.x(), click.y())) {
                         return true;
                     }
+                    if (HUD.begin(click.x(), click.y())) {
+                        hudPress = true;
+                        return false;
+                    }
+                    if (hudControls == null) return true;
                     int button = hudControls.hit(click.x(), click.y());
                     if (button < 0) {
                         return true;
@@ -128,11 +271,16 @@ public final class MusicOverlay {
                     press(button);
                     return false;
                 });
-                ScreenMouseEvents.allowMouseDrag(screen).register((owner, click, dx, dy) -> click.button() != 0 || !hudPress);
+                ScreenMouseEvents.allowMouseDrag(screen).register((owner, click, dx, dy) -> {
+                    if (click.button() != 0 || !hudPress) return true;
+                    HUD.move(click.x());
+                    return false;
+                });
                 ScreenMouseEvents.allowMouseRelease(screen).register((owner, click) -> {
                     if (click.button() != 0 || !hudPress) {
                         return true;
                     }
+                    HUD.finish(click.x());
                     hudPress = false;
                     return false;
                 });
@@ -195,6 +343,7 @@ public final class MusicOverlay {
                 case PREVIOUS -> Icons.PREVIOUS;
                 case TOGGLE_PLAY_PAUSE -> track != null && track.playing() ? Icons.PAUSE : Icons.PLAY;
                 case NEXT -> Icons.NEXT;
+                case SEEK -> throw new IllegalStateException();
             };
             int iconSize = size == 20 ? 14 : 12;
             int inset = (size - iconSize) / 2;
@@ -205,6 +354,7 @@ public final class MusicOverlay {
 
     public static void renderHud(DrawContext context, SupabaseAccessController access) {
         hudControls = null;
+        HUD.enabled = false;
         MinecraftClient client = MinecraftClient.getInstance();
         float alpha = VISIBILITY.value();
         if (displayed == null || alpha < 0.01F || !UiRuntime.settings().hud.music.enabled || access.proof().isEmpty()
@@ -284,12 +434,12 @@ public final class MusicOverlay {
         }
         if (progress && w > 32) {
             int start = Math.max(x + 13, left);
-            int end = x + w - 13;
-            context.fill(start, y + 16, end, y + 17, Colors.mulAlpha(t.divider, alpha));
-            int fill = (int) Math.round((end - start) * song.progress(WindowsMediaBridge.now()));
-            if (fill > 0) {
-                context.fill(start, y + 16, start + fill, y + 17, accent);
-            }
+            int end = controls == null ? x + w - 13 : controls.x() - 4;
+            MinecraftClient client = MinecraftClient.getInstance();
+            var window = client.getWindow();
+            double mx = client.mouse.getScaledX(window), my = client.mouse.getScaledY(window);
+            HUD.place(start, end, y + 16, alpha > 0.1F && song == current);
+            HUD.draw(context, song, alpha, mx, my, interactive(client.currentScreen, mx, my));
         }
     }
 

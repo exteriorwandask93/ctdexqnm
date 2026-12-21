@@ -53,6 +53,7 @@ final class HudCards {
 
         GhModuleCard music = new GhModuleCard(ClientModules.byId("music"), false);
         music.row(MusicOverlay.controlsRow(), 20);
+        music.row(MusicOverlay.seekRow(), 20);
         music.row(VisualsCards.toggle(() -> Tr.t("fc.ui.music.controls"), () -> s().hud.music.showControls,
                 value -> s().hud.music.showControls = value));
         music.row(GhFieldRow.stacked(() -> Tr.t("fc.ui.music.mode"),
@@ -76,12 +77,28 @@ final class HudCards {
                         .option(true, () -> Tr.t("fc.ui.music.compact"), null), 18));
         music.row(new GhModuleCard.Actions(GhButton.of("fc.ui.music.move", GhButton.Variant.PRIMARY, () -> {
             if (host.client() != null) {
-                host.client().setScreen(new OverlayMoveScreen(host, true));
+                host.client().setScreen(new OverlayMoveScreen(host, OverlayMoveScreen.Target.MUSIC));
             }
         })), GhModuleCard.Actions.HEIGHT);
         music.keyword(() -> Tr.t("fc.ui.music.move")).keyword(() -> Tr.t("fc.ui.music.compact"))
                 .keyword(() -> Tr.t("fc.ui.music.normal")).keyword(() -> Tr.t("fc.ui.music.note"));
         out.add(music);
+
+        GhModuleCard strokes = new GhModuleCard(ClientModules.byId("keystrokes"), false);
+        strokes.row(VisualsCards.toggle(() -> Tr.t("fc.ui.keystrokes.mouse"), () -> s().hud.keystrokes.showMouse,
+                value -> s().hud.keystrokes.showMouse = value));
+        strokes.row(VisualsCards.toggle(() -> Tr.t("fc.ui.keystrokes.cps"), () -> s().hud.keystrokes.showCps,
+                value -> s().hud.keystrokes.showCps = value));
+        strokes.row(VisualsCards.toggle(() -> Tr.t("fc.ui.keystrokes.space"), () -> s().hud.keystrokes.showSpace,
+                value -> s().hud.keystrokes.showSpace = value));
+        strokes.row(slider("fc.ui.keystrokes.scale", 60, 180, 5, () -> s().hud.keystrokes.scale,
+                value -> s().hud.keystrokes.scale = (int) value, HudCards::percent));
+        strokes.row(slider("fc.ui.keystrokes.opacity", 10, 100, 5, () -> s().hud.keystrokes.opacity,
+                value -> s().hud.keystrokes.opacity = (int) value, HudCards::percent));
+        strokes.row(new GhModuleCard.Actions(GhButton.of("fc.ui.keystrokes.move", GhButton.Variant.PRIMARY, () -> {
+            if (host.client() != null) host.client().setScreen(new OverlayMoveScreen(host, OverlayMoveScreen.Target.KEYSTROKES));
+        })), GhModuleCard.Actions.HEIGHT);
+        out.add(strokes);
 
         GhModuleCard afk = new GhModuleCard(ClientModules.byId("afk"), false);
         afk.row(new GhModuleCard.Note(() -> Tr.t("fc.ui.hud.afk_note"), 3));

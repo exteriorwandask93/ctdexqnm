@@ -4,6 +4,7 @@ import furrynix.grenadehelper.FurrynixClient;
 import furrynix.grenadehelper.auth.SupabaseAccessController;
 import furrynix.grenadehelper.config.UiSettings;
 import furrynix.grenadehelper.hud.InfoOverlay;
+import furrynix.grenadehelper.hud.Keystrokes;
 import furrynix.grenadehelper.hud.InfoOverlayLayout;
 import furrynix.grenadehelper.hud.MusicOverlay;
 import furrynix.grenadehelper.hud.MusicOverlayLayout;
@@ -27,7 +28,7 @@ import net.minecraft.text.Text;
 import java.util.List;
 
 /**
- * "Move overlay" mode: the game HUD stays visible under a light scrim while either overlay is dragged with the mouse
+ * "Move overlay" mode: the game HUD stays visible under a light scrim while an overlay is dragged with the mouse
  * (or nudged with the arrow keys). The position is clamped to the window and saved as the bar moves.
  */
 public final class OverlayMoveScreen extends GhScreen {
@@ -47,21 +48,23 @@ public final class OverlayMoveScreen extends GhScreen {
     private boolean returned;
 
     public OverlayMoveScreen(Screen parent) {
-        this(parent, false);
+        this(parent, Target.INFO);
     }
 
-    public OverlayMoveScreen(Screen parent, boolean focusMusic) {
+    public enum Target { INFO, MUSIC, KEYSTROKES }
+
+    public OverlayMoveScreen(Screen parent, Target focus) {
         super(Text.literal("Furrynix Client Overlay"));
         this.parent = parent;
         this.access = FurrynixClient.access();
         reset = root.add(GhButton.of("fc.ui.overlay.reset", GhButton.Variant.SECONDARY, this::resetPosition).icon(Icons.UNDO));
         done = root.add(GhButton.of("fc.ui.overlay.done", GhButton.Variant.PRIMARY, this::close).icon(Icons.CHECK));
-        // The requested handle starts on top even if both overlays were saved in the same place.
+        // The requested handle starts on top even if several overlays were saved in the same place.
         UiSettings.Hud hud = UiRuntime.settings().hud;
-        if (focusMusic ? Boolean.TRUE.equals(hud.overlay.enabled) : hud.music.enabled) {
-            root.add(new Handle(!focusMusic));
-        }
-        selected = root.add(new Handle(focusMusic));
+        if (focus != Target.INFO && hud.overlay.enabled) root.add(new Handle(Target.INFO));
+        if (focus != Target.MUSIC && hud.music.enabled) root.add(new Handle(Target.MUSIC));
+        if (focus != Target.KEYSTROKES && hud.keystrokes.enabled) root.add(new Handle(Target.KEYSTROKES));
+        selected = root.add(new Handle(focus));
     }
 
     private static void markDirty() {
@@ -71,19 +74,23 @@ public final class OverlayMoveScreen extends GhScreen {
     }
 
     private void resetPosition() {
-        if (selected.music) {
+        if (selected.target == Target.MUSIC) {
             MusicOverlayLayout.reset(UiRuntime.settings().hud.music);
         } else {
-            UiRuntime.settings().hud.overlay.resetPosition();
+            selected.placement().resetPosition();
         }
         markDirty();
     }
 
     private void moveTo(int x, int y) {
-        if (selected.music) {
+        if (selected.target == Target.MUSIC) {
             MusicOverlayLayout.place(UiRuntime.settings().hud.music, x, y, width, height);
         } else {
-            InfoOverlayLayout.place(UiRuntime.settings().hud.overlay, x, y, width, height, selected.w(), selected.h());
+            if (selected.target == Target.KEYSTROKES && selected.dragging) {
+                x = Keystrokes.snap(x, width - selected.w());
+                y = Keystrokes.snap(y, height - selected.h());
+            }
+            InfoOverlayLayout.place(selected.placement(), x, y, width, height, selected.w(), selected.h());
         }
         markDirty();
     }
@@ -115,7 +122,11 @@ public final class OverlayMoveScreen extends GhScreen {
         int cardW = Math.min(CARD_W, width - 16);
         // Drawn over the live HUD without blur, so the card needs a near-opaque base to stay readable.
         Surfaces.dialog(r.ctx(), t, cardX, cardY, cardW, cardH, 10, true, r.alpha());
-        String title = Fonts.ellipsize(Tr.t(selected.music ? "fc.ui.music.move_title" : "fc.ui.overlay.move_title"),
+        String title = Fonts.ellipsize(Tr.t(switch (selected.target) {
+            case MUSIC -> "fc.ui.music.move_title";
+            case KEYSTROKES -> "fc.ui.keystrokes.move";
+            case INFO -> "fc.ui.overlay.move_title";
+        }),
                 Fonts.Kind.TITLE, cardW - PAD * 2);
         Fonts.drawCentered(r.ctx(), title, Fonts.Kind.TITLE, cardX + PAD, cardY + PAD, Fonts.Kind.TITLE.lineHeight, r.c(t.textPrimary));
         int ly = cardY + PAD + Fonts.Kind.TITLE.lineHeight + 6;
@@ -160,13 +171,18 @@ public final class OverlayMoveScreen extends GhScreen {
 
     /** The overlay itself: follows the cursor by its grab point while the left button is held. */
     private final class Handle extends GhComponent {
-        private final boolean music;
+        private final Target target;
         private double grabX;
         private double grabY;
         private boolean dragging;
 
-        Handle(boolean music) {
-            this.music = music;
+        Handle(Target target) {
+            this.target = target;
+        }
+
+        UiSettings.InfoOverlay placement() {
+            var hud = UiRuntime.settings().hud;
+            return target == Target.KEYSTROKES ? hud.keystrokes : hud.overlay;
         }
 
         @Override
@@ -198,7 +214,11 @@ public final class OverlayMoveScreen extends GhScreen {
 
         @Override
         public void render(GhRender r) {
-            if (music) {
+            if (target == Target.KEYSTROKES) {
+                var bounds = Keystrokes.bounds(UiRuntime.settings().hud.keystrokes, width, height);
+                setBounds(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+                Keystrokes.draw(r.ctx(), bounds, r.alpha(), selected == this);
+            } else if (target == Target.MUSIC) {
                 var bounds = MusicOverlay.bounds(client, access, width, height);
                 setBounds(bounds.x(), bounds.y(), bounds.width(), MusicOverlayLayout.HEIGHT);
                 MusicOverlay.preview(r.ctx(), bounds, r.alpha(), selected == this);
