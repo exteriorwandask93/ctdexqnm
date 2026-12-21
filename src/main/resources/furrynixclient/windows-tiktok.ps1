@@ -6,6 +6,12 @@ $responses = [IO.StreamWriter]::new([Console]::OpenStandardOutput(), $utf8)
 $responses.AutoFlush = $true
 $profileDir = $env:FC_TIKTOK_PROFILE
 $game = [IntPtr]([long]$env:FC_GAME_WINDOW)
+$proxyArg = $env:FC_TIKTOK_PROXY_ARG
+if (!$proxyArg) { $proxyArg = '--no-proxy-server' }
+if ($proxyArg -cne '--no-proxy-server') {
+    if ($proxyArg -cnotmatch '\A--proxy-server=(?:(?:socks[45]|https?)://)?(?:[a-z0-9][a-z0-9.-]*|\[[a-f0-9:.]+\]):([1-9][0-9]{0,4})\z' -or
+        [int]$Matches[1] -gt 65535) { exit 1 }
+}
 if (!$profileDir -or [IO.Path]::GetFileName($profileDir) -ne 'tiktok-profile' -or !$game.ToInt64()) { exit 1 }
 
 $edge = $null
@@ -99,7 +105,7 @@ try {
     $start = [Diagnostics.ProcessStartInfo]::new()
     $start.FileName = $edge
     $start.UseShellExecute = $false
-    $start.Arguments = '--app=https://www.tiktok.com --user-data-dir="' + $profileDir + '" --no-first-run --no-default-browser-check --disable-background-mode'
+    $start.Arguments = '--app=https://www.tiktok.com --user-data-dir="' + $profileDir + '" --no-first-run --no-default-browser-check --disable-background-mode ' + $proxyArg
     $browser = [Diagnostics.Process]::Start($start)
     $line = $requests.ReadLineAsync()
     $deadline = [DateTime]::UtcNow.AddSeconds(20)

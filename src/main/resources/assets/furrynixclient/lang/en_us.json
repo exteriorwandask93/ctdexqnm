@@ -347,5 +347,11 @@
   "fc.ui.tiktok.resetting": "Closing TikTok and clearing the session…",
   "fc.ui.tiktok.reset_done": "Session cleared. Enable TikTok to sign in again.",
   "fc.ui.tiktok.reset_failed": "Could not clear the TikTok profile. Close the app and try again.",
-  "fc.ui.tiktok.note": "Use the key to interact, then press it again or click Minecraft to return. Reset clears only the TikTok profile."
+  "fc.ui.tiktok.note": "Use the key to interact, then press it again or click Minecraft to return. Reset clears only the TikTok profile.",
+  "fc.ui.tiktok.proxy": "TikTok proxy",
+  "fc.ui.tiktok.proxy_placeholder": "socks5://127.0.0.1:1080",
+  "fc.ui.tiktok.proxy_hint": "Leave blank for a direct connection. Changes restart only TikTok.",
+  "fc.ui.tiktok.proxy_apply": "Apply",
+  "fc.ui.tiktok.proxy_clear": "Clear",
+  "fc.ui.tiktok.proxy_invalid": "Use host:port or a SOCKS4, SOCKS5, HTTP or HTTPS proxy URL."
 }

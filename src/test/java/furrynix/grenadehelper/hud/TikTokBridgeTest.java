@@ -11,6 +11,15 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TikTokBridgeTest {
     @Test
+    void edgeLaunchReceivesOnlyOneValidatedProxyArgument() {
+        assertEquals("--no-proxy-server", TikTokBridge.proxyArgument(""));
+        assertEquals("--no-proxy-server", TikTokBridge.proxyArgument("   "));
+        assertEquals("--proxy-server=socks5://127.0.0.1:1080", TikTokBridge.proxyArgument("SOCKS5://127.0.0.1:1080"));
+        assertEquals("--proxy-server=[::1]:8080", TikTokBridge.proxyArgument("[::1]:8080"));
+        assertThrows(IllegalArgumentException.class, () -> TikTokBridge.proxyArgument("localhost:80 --extra"));
+    }
+
+    @Test
     void resetOnlyRemovesTheDedicatedProfile(@TempDir Path directory) throws IOException {
         Path profile = directory.resolve("tiktok-profile");
         Path nested = Files.createDirectories(profile.resolve("Default/Cache"));

@@ -110,6 +110,11 @@ public final class TikTokOverlay {
             return;
         }
         if (closing) return;
+        if (bridge != null && !bridge.usesProxy(hud.tiktokProxy)) {
+            // Edge reads proxy flags only at startup. Wait for STOP before reusing the same profile.
+            stop();
+            return;
+        }
         resetStatus = null;
         if (exclusive(window) || window.isMinimized() || client.currentScreen instanceof OverlayMoveScreen) {
             hide();
@@ -122,7 +127,7 @@ public final class TikTokOverlay {
             return;
         }
         if (bridge == null) {
-            bridge = new TikTokBridge(GLFWNativeWin32.glfwGetWin32Window(window.getHandle()));
+            bridge = new TikTokBridge(GLFWNativeWin32.glfwGetWin32Window(window.getHandle()), hud.tiktokProxy);
         }
         if (bridge.error() != null) return;
         if (hadFocus && !overlayFocus) interactive = false;

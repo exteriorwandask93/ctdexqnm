@@ -133,6 +133,7 @@ public final class UiSettings {
         public Music music = new Music();
         public Keystrokes keystrokes = new Keystrokes();
         public boolean tiktokEnabled;
+        public String tiktokProxy = "";
         public boolean tiktokStretchCompensate;
         public int tiktokWidth = 108;
         public int tiktokOpacity = 90;
@@ -391,6 +392,10 @@ public final class UiSettings {
         keys.offsetY = clamp(keys.offsetY, 0, 16_384, 44);
         keys.anchorRight = !Boolean.FALSE.equals(keys.anchorRight);
         keys.anchorBottom = Boolean.TRUE.equals(keys.anchorBottom);
+        var proxy = TikTokProxy.normalize(hud.tiktokProxy);
+        // Do not silently connect directly when an on-disk proxy is malformed.
+        if (proxy.isEmpty()) hud.tiktokEnabled = false;
+        hud.tiktokProxy = proxy.orElse("");
         hud.tiktokWidth = Math.clamp(hud.tiktokWidth, 60, 240);
         hud.tiktokOpacity = Math.clamp(hud.tiktokOpacity, 10, 100);
         if (hud.tiktokPosition == null) hud.tiktokPosition = new InfoOverlay();

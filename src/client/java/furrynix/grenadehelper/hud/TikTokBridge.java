@@ -1,6 +1,7 @@
 package furrynix.grenadehelper.hud;
 
 import furrynix.grenadehelper.config.ClientData;
+import furrynix.grenadehelper.config.TikTokProxy;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -17,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 final class TikTokBridge {
     private final ArrayBlockingQueue<String> commands = new ArrayBlockingQueue<>(1);
     private final Thread worker;
+    private final String proxy;
     private volatile boolean closing;
     private volatile boolean cleanExit;
     private volatile long window;
@@ -24,8 +26,18 @@ final class TikTokBridge {
     private volatile String error;
     private String last;
 
-    TikTokBridge(long game) {
+    TikTokBridge(long game, String proxy) {
+        this.proxy = proxy;
         worker = Thread.ofPlatform().daemon().name("Furrynix TikTok").start(() -> run(game));
+    }
+
+    boolean usesProxy(String value) {
+        return proxy.equals(value);
+    }
+
+    static String proxyArgument(String value) {
+        String normalized = TikTokProxy.normalize(value).orElseThrow(() -> new IllegalArgumentException("Invalid proxy"));
+        return normalized.isEmpty() ? "--no-proxy-server" : "--proxy-server=" + normalized;
     }
 
     private static Path profile() {
@@ -86,6 +98,7 @@ final class TikTokBridge {
                     "-EncodedCommand", encoded).redirectError(ProcessBuilder.Redirect.DISCARD);
             builder.environment().put("FC_TIKTOK_PROFILE", profile().toAbsolutePath().toString());
             builder.environment().put("FC_GAME_WINDOW", Long.toString(game));
+            builder.environment().put("FC_TIKTOK_PROXY_ARG", proxyArgument(proxy));
             Process process = builder.start();
             try (var input = process.inputReader(StandardCharsets.UTF_8);
                  var output = process.outputWriter(StandardCharsets.UTF_8)) {

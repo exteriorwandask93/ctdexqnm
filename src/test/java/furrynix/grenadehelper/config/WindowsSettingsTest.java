@@ -27,6 +27,7 @@ class WindowsSettingsTest {
         assertFalse(settings.display.borderlessFullscreen);
         assertFalse(settings.display.autoSwitchDisplayMode);
         assertFalse(settings.hud.tiktokEnabled);
+        assertEquals("", settings.hud.tiktokProxy);
         assertFalse(settings.hud.tiktokStretchCompensate);
         assertEquals(DisplayMode.DESKTOP, DisplayMode.saved(settings.display));
     }
@@ -74,6 +75,37 @@ class WindowsSettingsTest {
         assertEquals(150, copy.hud.tiktokWidth);
         assertEquals(75, copy.hud.tiktokOpacity);
         assertEquals(39, copy.hud.tiktokPosition.offsetX);
+    }
+
+    @Test
+    void olderOverlaySettingsAndProxyEditsRoundTrip() throws IOException {
+        Files.writeString(dir.resolve("ui.json"), """
+                {"schemaVersion":7,"hud":{"tiktokEnabled":true,"tiktokWidth":150}}
+                """);
+        var store = load();
+        assertEquals("", store.settings().hud.tiktokProxy);
+        assertTrue(store.settings().hud.tiktokEnabled);
+        store.settings().hud.tiktokProxy = "SOCKS5://LOCALHOST:1080";
+        store.markDirty();
+        store.flush();
+        store = load();
+        assertEquals("socks5://localhost:1080", store.settings().hud.tiktokProxy);
+        assertEquals(150, store.settings().hud.tiktokWidth);
+        store.settings().hud.tiktokProxy = "";
+        store.markDirty();
+        store.flush();
+        assertEquals("", load().settings().hud.tiktokProxy);
+    }
+
+    @Test
+    void malformedSavedProxyDoesNotLaunchDirectly() throws IOException {
+        Files.writeString(dir.resolve("ui.json"), """
+                {"hud":{"tiktokEnabled":true,"tiktokProxy":"host:80 --extra","music":{"enabled":true}}}
+                """);
+        var hud = load().settings().hud;
+        assertFalse(hud.tiktokEnabled);
+        assertEquals("", hud.tiktokProxy);
+        assertTrue(hud.music.enabled);
     }
 
     @Test

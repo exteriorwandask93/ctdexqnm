@@ -347,5 +347,11 @@
   "fc.ui.tiktok.resetting": "Закрываем TikTok и сбрасываем сеанс…",
   "fc.ui.tiktok.reset_done": "Сеанс сброшен. Включите TikTok, чтобы войти снова.",
   "fc.ui.tiktok.reset_failed": "Не удалось очистить профиль TikTok. Закройте приложение и повторите попытку.",
-  "fc.ui.tiktok.note": "Нажмите клавишу для управления TikTok. Чтобы вернуться, нажмите её снова или щёлкните по игре. Сброс удаляет только профиль TikTok."
+  "fc.ui.tiktok.note": "Нажмите клавишу для управления TikTok. Чтобы вернуться, нажмите её снова или щёлкните по игре. Сброс удаляет только профиль TikTok.",
+  "fc.ui.tiktok.proxy": "Прокси для TikTok",
+  "fc.ui.tiktok.proxy_placeholder": "socks5://127.0.0.1:1080",
+  "fc.ui.tiktok.proxy_hint": "Оставьте пустым для прямого подключения. Перезапустится только TikTok.",
+  "fc.ui.tiktok.proxy_apply": "Применить",
+  "fc.ui.tiktok.proxy_clear": "Очистить",
+  "fc.ui.tiktok.proxy_invalid": "Укажите хост:порт или адрес прокси SOCKS4, SOCKS5, HTTP или HTTPS."
 }
