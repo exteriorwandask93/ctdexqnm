@@ -39,10 +39,13 @@ public final class ClientModules {
                     value -> edit(() -> s().hud.music.enabled = value)),
             new ClientModule("keystrokes", HUD, Icons.KEYBOARD, () -> s().hud.keystrokes.enabled,
                     value -> edit(() -> s().hud.keystrokes.enabled = value)),
+            new ClientModule("tiktok", HUD, Icons.PLAY, () -> s().hud.tiktokEnabled,
+                    value -> edit(() -> s().hud.tiktokEnabled = value)),
             new ClientModule("afk", HUD, Icons.CLOCK, () -> Boolean.TRUE.equals(s().afk.enabled),
                     value -> edit(() -> s().afk.enabled = value)),
             new ClientModule("keys", HUD, Icons.KEYBOARD, null, null),
             new ClientModule("theme", INTERFACE, Icons.LAYERS, null, null),
+            new ClientModule("display", INTERFACE, Icons.EXPAND, null, null),
             new ClientModule("accent", INTERFACE, Icons.DROP, () -> !Boolean.TRUE.equals(s().style.monochrome),
                     value -> edit(() -> s().style.monochrome = !value)),
             new ClientModule("particles", INTERFACE, Icons.SPARKLE, () -> s().theme.particles != UiSettings.ParticleStyle.OFF,
@@ -141,6 +144,8 @@ public final class ClientModules {
         }
         boolean inGame = client.currentScreen == null && client.player != null;
         for (Map.Entry<String, Integer> entry : binds.entrySet()) {
+            ClientModule module = byId(entry.getKey());
+            if (module == null || !module.bindable()) continue;
             boolean down = InputUtil.isKeyPressed(client.getWindow(), entry.getValue());
             if (!down) {
                 HELD.remove(entry.getKey());
@@ -149,13 +154,10 @@ public final class ClientModules {
             if (!HELD.add(entry.getKey()) || !inGame) {
                 continue;
             }
-            ClientModule module = byId(entry.getKey());
-            if (module != null && module.bindable()) {
-                boolean on = !module.enabled();
-                module.setEnabled(on);
-                client.inGameHud.setOverlayMessage(Text.literal(Tr.t(on ? "fc.ui.module.switched_on" : "fc.ui.module.switched_off",
-                        Tr.t(module.titleKey))), false);
-            }
+            boolean on = !module.enabled();
+            module.setEnabled(on);
+            client.inGameHud.setOverlayMessage(Text.literal(Tr.t(on ? "fc.ui.module.switched_on" : "fc.ui.module.switched_off",
+                    Tr.t(module.titleKey))), false);
         }
     }
 

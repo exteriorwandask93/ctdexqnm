@@ -11,6 +11,7 @@
     "JumpCircleMixin",
     "NativeImageMixin",
     "SkyRenderingMixin",
+    "WindowMixin",
     "WorldMixin",
     "WorldRendererMixin"
   ],

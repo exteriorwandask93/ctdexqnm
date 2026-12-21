@@ -8,6 +8,8 @@ Press **G** to open the menu. Choose **All**, **Visuals**, **HUD** or **Interfac
 - Pick an animated sky, a solid color or a local photo. Put PNG or JPEG images in `config/furrynixclient/skyboxes/` and click **Refresh**. Use **360° panorama** for equirectangular images.
 - Position the watermark, Keystrokes and music overlay in the HUD editor. Click or drag the Windows media progress bar in chat or the menu to seek when the player supports it.
 - Right-click a module key chip to clear it, or click it and press Backspace or Delete. Esc cancels assignment.
+- On Windows, **Interface → Display** offers borderless fullscreen and a separate temporary resolution/refresh-rate switch. Both are off by default. Pick **Desktop Default** to keep the desktop mode.
+- **HUD → TikTok** opens a dedicated Edge app in windowed or borderless mode. Use **Focus / Login** or the interaction key to control it. **Reset session** closes the app and removes only its local profile in `config/furrynixclient/tiktok-profile/`.
 - Switch Russian/English, fonts, themes, accents, transparency and motion. Client preferences live in `config/furrynixclient/ui.json`.
 
 ## Install or upgrade
@@ -15,7 +17,7 @@ Press **G** to open the menu. Choose **All**, **Visuals**, **HUD** or **Interfac
 Get the release from your operator or use **Download** in the client. The signed link opens in your browser. Close Minecraft, then run the downloaded release with the path to your instance's existing mods directory:
 
 ```sh
-java -jar furrynix-client-1.1.0-release-obf.jar "/path/to/instance/mods"
+java -jar furrynix-client-1.2.0-release-obf.jar "/path/to/instance/mods"
 ```
 
 The installer disables previous official releases (including legacy 0.1.x builds) by appending `.disabled` before activating the download. If installing by hand instead, move any previous build out of `mods` first. Do not load two releases together.
@@ -29,4 +31,4 @@ On first launch the client copies UI settings, saved client profiles and access 
 deno test supabase/functions/_shared/
 ```
 
-The release is `build/libs/furrynix-client-1.1.0-release-obf.jar`. A local build without `ACCESS_ED25519_PUBLIC_KEY` can be verified but cannot grant access. See [access and release setup](SUPABASE_SETUP.md) for signing, private distribution and update rollout.
+The release is `build/libs/furrynix-client-1.2.0-release-obf.jar`. A local build without `ACCESS_ED25519_PUBLIC_KEY` can be verified but cannot grant access. See [access and release setup](SUPABASE_SETUP.md) for signing, private distribution and update rollout.

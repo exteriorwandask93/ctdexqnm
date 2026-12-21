@@ -3,6 +3,8 @@ package furrynix.grenadehelper.ui.screen.client;
 import furrynix.grenadehelper.FurrynixClient;
 import furrynix.grenadehelper.afk.AntiAfkController;
 import furrynix.grenadehelper.config.UiSettings;
+import furrynix.grenadehelper.display.WindowsDisplay;
+import furrynix.grenadehelper.hud.TikTokOverlay;
 import furrynix.grenadehelper.hud.MusicOverlay;
 import furrynix.grenadehelper.ui.ClientConfigScreen;
 import furrynix.grenadehelper.ui.OverlayMoveScreen;
@@ -15,6 +17,7 @@ import furrynix.grenadehelper.ui.core.Tr;
 import furrynix.grenadehelper.ui.core.UiRuntime;
 import furrynix.grenadehelper.ui.module.ClientModules;
 import furrynix.grenadehelper.ui.widget.GhAccordion;
+import furrynix.grenadehelper.ui.widget.GhBindChip;
 import furrynix.grenadehelper.ui.widget.GhButton;
 import furrynix.grenadehelper.ui.widget.GhFieldRow;
 import furrynix.grenadehelper.ui.widget.GhKeyHint;
@@ -100,6 +103,29 @@ final class HudCards {
         }).enabledWhen(() -> s().hud.keystrokes.hasElements(), () -> Tr.t("fc.ui.keystrokes.empty"))),
                 GhModuleCard.Actions.HEIGHT);
         out.add(strokes);
+
+        GhModuleCard tiktok = new GhModuleCard(ClientModules.byId("tiktok"), false);
+        tiktok.row(new GhModuleCard.Note(TikTokOverlay::status, 5));
+        if (WindowsDisplay.supported()) {
+            tiktok.row(GhFieldRow.inline(() -> Tr.t("fc.ui.tiktok.interact"),
+                    new GhBindChip(() -> ClientModules.keyName(ClientModules.bind(TikTokOverlay.BIND)),
+                            key -> ClientModules.setBind(TikTokOverlay.BIND, key)), 64, GhBindChip.HEIGHT));
+            tiktok.row(slider("fc.ui.tiktok.opacity", 10, 100, 5, () -> s().hud.tiktokOpacity,
+                    value -> s().hud.tiktokOpacity = (int) value, HudCards::percent));
+            tiktok.row(slider("fc.ui.tiktok.width", 60, 240, 3, () -> s().hud.tiktokWidth,
+                    value -> s().hud.tiktokWidth = (int) value, value -> Math.round(value) + " px"));
+            tiktok.row(VisualsCards.toggle(() -> Tr.t("fc.ui.tiktok.stretch"), () -> s().hud.tiktokStretchCompensate,
+                    value -> s().hud.tiktokStretchCompensate = value));
+            tiktok.row(new GhModuleCard.Actions(GhButton.of("fc.ui.tiktok.move", GhButton.Variant.SECONDARY, () -> {
+                if (host.client() != null) host.client().setScreen(new OverlayMoveScreen(host, OverlayMoveScreen.Target.TIKTOK));
+            }).enabledWhen(() -> s().hud.tiktokEnabled, () -> Tr.t("fc.ui.tiktok.enable"))), GhModuleCard.Actions.HEIGHT);
+            tiktok.row(new GhModuleCard.Actions(GhButton.of("fc.ui.tiktok.focus", GhButton.Variant.PRIMARY, TikTokOverlay::focus)
+                    .enabledWhen(TikTokOverlay::canFocus, () -> s().hud.tiktokEnabled ? TikTokOverlay.status()
+                            : Tr.t("fc.ui.tiktok.enable"))), GhModuleCard.Actions.HEIGHT);
+            tiktok.row(new GhModuleCard.Actions(GhButton.of("fc.ui.tiktok.reset", GhButton.Variant.DANGER, TikTokOverlay::reset)
+                    .twoStep().enabledWhen(TikTokOverlay::canReset, TikTokOverlay::status)), GhModuleCard.Actions.HEIGHT);
+        }
+        out.add(tiktok);
 
         GhModuleCard afk = new GhModuleCard(ClientModules.byId("afk"), false);
         afk.row(new GhModuleCard.Note(() -> Tr.t("fc.ui.hud.afk_note"), 3));

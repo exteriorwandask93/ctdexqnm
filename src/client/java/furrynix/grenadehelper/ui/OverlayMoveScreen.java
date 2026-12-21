@@ -3,11 +3,14 @@ package furrynix.grenadehelper.ui;
 import furrynix.grenadehelper.FurrynixClient;
 import furrynix.grenadehelper.auth.SupabaseAccessController;
 import furrynix.grenadehelper.config.UiSettings;
+import furrynix.grenadehelper.display.WindowsDisplay;
 import furrynix.grenadehelper.hud.InfoOverlay;
 import furrynix.grenadehelper.hud.Keystrokes;
 import furrynix.grenadehelper.hud.InfoOverlayLayout;
 import furrynix.grenadehelper.hud.MusicOverlay;
 import furrynix.grenadehelper.hud.MusicOverlayLayout;
+import furrynix.grenadehelper.hud.TikTokLayout;
+import furrynix.grenadehelper.hud.TikTokOverlay;
 import furrynix.grenadehelper.ui.core.Colors;
 import furrynix.grenadehelper.ui.core.Fonts;
 import furrynix.grenadehelper.ui.core.GhComponent;
@@ -51,7 +54,7 @@ public final class OverlayMoveScreen extends GhScreen {
         this(parent, Target.INFO);
     }
 
-    public enum Target { INFO, MUSIC, KEYSTROKES }
+    public enum Target { INFO, MUSIC, KEYSTROKES, TIKTOK }
 
     public OverlayMoveScreen(Screen parent, Target focus) {
         super(Text.literal("Furrynix Client Overlay"));
@@ -66,6 +69,7 @@ public final class OverlayMoveScreen extends GhScreen {
         if (focus != Target.KEYSTROKES && hud.keystrokes.enabled && hud.keystrokes.hasElements()) {
             root.add(new Handle(Target.KEYSTROKES));
         }
+        if (focus != Target.TIKTOK && hud.tiktokEnabled && WindowsDisplay.supported()) root.add(new Handle(Target.TIKTOK));
         selected = root.add(new Handle(focus));
     }
 
@@ -88,11 +92,17 @@ public final class OverlayMoveScreen extends GhScreen {
         if (selected.target == Target.MUSIC) {
             MusicOverlayLayout.place(UiRuntime.settings().hud.music, x, y, width, height);
         } else {
-            if (selected.target == Target.KEYSTROKES && selected.dragging) {
-                x = Keystrokes.snap(x, width - selected.w());
-                y = Keystrokes.snap(y, height - selected.h());
+            int screenW = width, screenH = height;
+            if (selected.target == Target.TIKTOK) {
+                var window = client.getWindow();
+                screenW = window.getWidth() / window.getScaleFactor();
+                screenH = window.getHeight() / window.getScaleFactor();
             }
-            InfoOverlayLayout.place(selected.placement(), x, y, width, height, selected.w(), selected.h());
+            if ((selected.target == Target.KEYSTROKES || selected.target == Target.TIKTOK) && selected.dragging) {
+                x = Keystrokes.snap(x, screenW - selected.w());
+                y = Keystrokes.snap(y, screenH - selected.h());
+            }
+            InfoOverlayLayout.place(selected.placement(), x, y, screenW, screenH, selected.w(), selected.h());
         }
         markDirty();
     }
@@ -125,6 +135,7 @@ public final class OverlayMoveScreen extends GhScreen {
         // Drawn over the live HUD without blur, so the card needs a near-opaque base to stay readable.
         Surfaces.dialog(r.ctx(), t, cardX, cardY, cardW, cardH, 10, true, r.alpha());
         String title = Fonts.ellipsize(Tr.t(switch (selected.target) {
+            case TIKTOK -> "fc.ui.tiktok.move";
             case MUSIC -> "fc.ui.music.move_title";
             case KEYSTROKES -> "fc.ui.keystrokes.move";
             case INFO -> "fc.ui.overlay.move_title";
@@ -184,6 +195,7 @@ public final class OverlayMoveScreen extends GhScreen {
 
         UiSettings.InfoOverlay placement() {
             var hud = UiRuntime.settings().hud;
+            if (target == Target.TIKTOK) return hud.tiktokPosition;
             return target == Target.KEYSTROKES ? hud.keystrokes : hud.overlay;
         }
 
@@ -216,7 +228,13 @@ public final class OverlayMoveScreen extends GhScreen {
 
         @Override
         public void render(GhRender r) {
-            if (target == Target.KEYSTROKES) {
+            if (target == Target.TIKTOK) {
+                var window = client.getWindow();
+                int scale = window.getScaleFactor();
+                var bounds = TikTokLayout.resolve(UiRuntime.settings().hud, window.getWidth() / scale, window.getHeight() / scale);
+                setBounds(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+                TikTokOverlay.preview(r, bounds, selected == this);
+            } else if (target == Target.KEYSTROKES) {
                 var bounds = Keystrokes.bounds(UiRuntime.settings().hud.keystrokes, width, height);
                 setBounds(bounds.x(), bounds.y(), bounds.width(), bounds.height());
                 Keystrokes.draw(r.ctx(), bounds, r.alpha(), selected == this);

@@ -15,6 +15,7 @@ public final class UiSettings {
     public Theme theme = new Theme();
     public Glass glass = new Glass();
     public Hud hud = new Hud();
+    public Display display = new Display();
     /** Menu colours, gradient and background texture (0.1.2+). Every field is optional; null colours mean "derived". */
     public Style style = new Style();
     /** Optional-update banner state (0.1.3+). */
@@ -119,10 +120,23 @@ public final class UiSettings {
         public Integer textureScale = 100;
     }
 
+    public static final class Display {
+        public boolean borderlessFullscreen;
+        public boolean autoSwitchDisplayMode;
+        public int displayModeWidth;
+        public int displayModeHeight;
+        public int displayModeRefreshHz;
+    }
+
     public static final class Hud {
         public InfoOverlay overlay = new InfoOverlay();
         public Music music = new Music();
         public Keystrokes keystrokes = new Keystrokes();
+        public boolean tiktokEnabled;
+        public boolean tiktokStretchCompensate;
+        public int tiktokWidth = 108;
+        public int tiktokOpacity = 90;
+        public InfoOverlay tiktokPosition = new InfoOverlay();
     }
 
     public static class InfoOverlay {
@@ -347,6 +361,10 @@ public final class UiSettings {
         style.textureOpacity = clamp(style.textureOpacity, 0, 100, defStyle.textureOpacity);
         style.textureScale = clamp(style.textureScale, 50, 200, defStyle.textureScale);
 
+        if (display == null) display = new Display();
+        if (display.displayModeWidth <= 0 || display.displayModeHeight <= 0 || display.displayModeRefreshHz <= 0) {
+            display.displayModeWidth = display.displayModeHeight = display.displayModeRefreshHz = 0;
+        }
         Hud defHud = new Hud();
         if (hud == null) {
             hud = defHud;
@@ -373,12 +391,13 @@ public final class UiSettings {
         keys.offsetY = clamp(keys.offsetY, 0, 16_384, 44);
         keys.anchorRight = !Boolean.FALSE.equals(keys.anchorRight);
         keys.anchorBottom = Boolean.TRUE.equals(keys.anchorBottom);
+        hud.tiktokWidth = Math.clamp(hud.tiktokWidth, 60, 240);
+        hud.tiktokOpacity = Math.clamp(hud.tiktokOpacity, 10, 100);
+        if (hud.tiktokPosition == null) hud.tiktokPosition = new InfoOverlay();
+        normalizePosition(hud.tiktokPosition);
         InfoOverlay overlay = hud.overlay;
         overlay.enabled = overlay.enabled == null ? Boolean.TRUE : overlay.enabled;
-        overlay.offsetX = clamp(overlay.offsetX, 0, 16_384, InfoOverlay.DEFAULT_MARGIN);
-        overlay.offsetY = clamp(overlay.offsetY, 0, 16_384, InfoOverlay.DEFAULT_MARGIN);
-        overlay.anchorRight = overlay.anchorRight == null ? Boolean.FALSE : overlay.anchorRight;
-        overlay.anchorBottom = overlay.anchorBottom == null ? Boolean.FALSE : overlay.anchorBottom;
+        normalizePosition(overlay);
 
         if (updates == null) {
             updates = new Updates();
@@ -486,6 +505,13 @@ public final class UiSettings {
             return null;
         }
         return toHex(parseColor(value, 0xFF000000) | 0xFF000000);
+    }
+
+    private static void normalizePosition(InfoOverlay overlay) {
+        overlay.offsetX = clamp(overlay.offsetX, 0, 16_384, InfoOverlay.DEFAULT_MARGIN);
+        overlay.offsetY = clamp(overlay.offsetY, 0, 16_384, InfoOverlay.DEFAULT_MARGIN);
+        overlay.anchorRight = overlay.anchorRight == null ? Boolean.FALSE : overlay.anchorRight;
+        overlay.anchorBottom = overlay.anchorBottom == null ? Boolean.FALSE : overlay.anchorBottom;
     }
 
     private static Integer clamp(Integer value, int min, int max, Integer fallback) {

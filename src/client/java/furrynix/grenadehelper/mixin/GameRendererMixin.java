@@ -2,6 +2,7 @@ package furrynix.grenadehelper.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import furrynix.grenadehelper.hud.TikTokOverlay;
 import furrynix.grenadehelper.visuals.HandOutline;
 import furrynix.grenadehelper.visuals.WorldGradePass;
 import net.minecraft.client.MinecraftClient;
@@ -24,6 +25,12 @@ abstract class GameRendererMixin {
     @Shadow
     @Final
     private MinecraftClient client;
+
+    @WrapOperation(method = "render", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/MinecraftClient;isWindowFocused()Z"))
+    private boolean fc$sharedFocus(MinecraftClient game, Operation<Boolean> original) {
+        return original.call(game) || TikTokOverlay.focused();
+    }
 
     // 1.21.11 flushes both hands inside renderItem, before renderHand returns.
     @WrapOperation(method = "renderHand", at = @At(value = "INVOKE",
