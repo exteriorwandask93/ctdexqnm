@@ -114,8 +114,8 @@ final class HudCards {
                             key -> ClientModules.setBind(TikTokOverlay.BIND, key)), 64, GhBindChip.HEIGHT));
             tiktok.row(slider("fc.ui.tiktok.opacity", 10, 100, 5, () -> s().hud.tiktokOpacity,
                     value -> s().hud.tiktokOpacity = (int) value, HudCards::percent));
-            tiktok.row(slider("fc.ui.tiktok.width", 60, 240, 3, () -> s().hud.tiktokWidth,
-                    value -> s().hud.tiktokWidth = (int) value, value -> Math.round(value) + " px"));
+            tiktok.row(VisualsCards.toggle(() -> Tr.t("fc.ui.tiktok.chat"), () -> s().hud.tiktokHideWhenInactive,
+                    value -> s().hud.tiktokHideWhenInactive = value));
             tiktok.row(VisualsCards.toggle(() -> Tr.t("fc.ui.tiktok.stretch"), () -> s().hud.tiktokStretchCompensate,
                     value -> s().hud.tiktokStretchCompensate = value));
             ProxyField proxy = new ProxyField();
@@ -130,8 +130,11 @@ final class HudCards {
             tiktok.row(new GhModuleCard.Actions(GhButton.of("fc.ui.tiktok.focus", GhButton.Variant.PRIMARY, TikTokOverlay::focus)
                     .enabledWhen(TikTokOverlay::canFocus, () -> s().hud.tiktokEnabled ? TikTokOverlay.status()
                             : Tr.t("fc.ui.tiktok.enable"))), GhModuleCard.Actions.HEIGHT);
-            tiktok.row(new GhModuleCard.Actions(GhButton.of("fc.ui.tiktok.reset", GhButton.Variant.DANGER, TikTokOverlay::reset)
-                    .twoStep().enabledWhen(TikTokOverlay::canReset, TikTokOverlay::status)), GhModuleCard.Actions.HEIGHT);
+            tiktok.row(new GhModuleCard.Actions(GhButton.of("fc.ui.tiktok.restart", GhButton.Variant.SECONDARY, TikTokOverlay::restart)
+                    .enabledWhen(() -> s().hud.tiktokEnabled && TikTokOverlay.canReset(), () -> Tr.t("fc.ui.tiktok.enable"))),
+                    GhModuleCard.Actions.HEIGHT);
+            tiktok.row(new GhModuleCard.Actions(logoutButton(TikTokOverlay::logout)
+                    .enabledWhen(TikTokOverlay::canReset, TikTokOverlay::status)), GhModuleCard.Actions.HEIGHT);
         }
         out.add(tiktok);
 
@@ -146,6 +149,11 @@ final class HudCards {
         keys.row(new Keybinds(host), Keybinds.HEIGHT);
         keys.keyword(() -> Tr.t("fc.ui.hud.key_menu"));
         out.add(keys);
+    }
+
+    static GhButton logoutButton(Runnable action) {
+        return GhButton.of("fc.ui.tiktok.logout", GhButton.Variant.DANGER, action)
+                .twoStep(4000L, "fc.ui.tiktok.confirm_logout");
     }
 
     private static final class ProxyField extends GhTextField {

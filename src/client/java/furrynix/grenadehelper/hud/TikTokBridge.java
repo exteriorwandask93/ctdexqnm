@@ -2,6 +2,7 @@ package furrynix.grenadehelper.hud;
 
 import furrynix.grenadehelper.config.ClientData;
 import furrynix.grenadehelper.config.TikTokProxy;
+import net.minecraft.client.MinecraftClient;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -14,6 +15,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Base64;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 final class TikTokBridge {
     private final ArrayBlockingQueue<String> commands = new ArrayBlockingQueue<>(1);
@@ -26,9 +28,9 @@ final class TikTokBridge {
     private volatile String error;
     private String last;
 
-    TikTokBridge(long game, String proxy) {
+    TikTokBridge(long game, String proxy, TikTokLayout.Bounds initial) {
         this.proxy = proxy;
-        worker = Thread.ofPlatform().daemon().name("Furrynix TikTok").start(() -> run(game));
+        worker = Thread.ofPlatform().daemon().name("Furrynix TikTok").start(() -> run(game, initial));
     }
 
     boolean usesProxy(String value) {
@@ -50,8 +52,8 @@ final class TikTokBridge {
         return attrs.isDirectory() && !attrs.isOther() && !attrs.isSymbolicLink();
     }
 
-    void send(String command) {
-        if (command.equals(last) || closing) return;
+    synchronized void send(String command) {
+        if (closing || command.equals(last)) return;
         last = command;
         commands.clear();
         commands.offer(command);
@@ -69,8 +71,11 @@ final class TikTokBridge {
         return error;
     }
 
-    void close() {
+    synchronized void close() {
+        if (closing) return;
         closing = true;
+        commands.clear();
+        commands.offer("STOP");
     }
 
     boolean stopped() {
@@ -88,40 +93,46 @@ final class TikTokBridge {
         }
     }
 
-    private void run(long game) {
+    static String encodeScript(String source) {
+        // Keep PowerShell's UTF-16 command below the Windows CreateProcess limit, including on CRLF checkouts.
+        String compact = source.lines().map(String::strip).collect(Collectors.joining("\n"));
+        return Base64.getEncoder().encodeToString(compact.getBytes(StandardCharsets.UTF_16LE));
+    }
+
+    private void run(long game, TikTokLayout.Bounds initial) {
         try (var script = TikTokBridge.class.getResourceAsStream("/furrynixclient/windows-tiktok.ps1")) {
             if (script == null || !safeDirectory(profile())) throw new IOException();
             Path shell = Path.of(System.getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
             String source = new String(script.readAllBytes(), StandardCharsets.UTF_8);
-            String encoded = Base64.getEncoder().encodeToString(source.getBytes(StandardCharsets.UTF_16LE));
+            String encoded = encodeScript(source);
             var builder = new ProcessBuilder(shell.toString(), "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
                     "-EncodedCommand", encoded).redirectError(ProcessBuilder.Redirect.DISCARD);
             builder.environment().put("FC_TIKTOK_PROFILE", profile().toAbsolutePath().toString());
             builder.environment().put("FC_GAME_WINDOW", Long.toString(game));
             builder.environment().put("FC_TIKTOK_PROXY_ARG", proxyArgument(proxy));
+            builder.environment().put("FC_TIKTOK_BOUNDS", initial.geometry());
+            if (closing) return;
+            TikTokPlacement.repair(profile(), initial);
+            if (closing) return;
             Process process = builder.start();
             try (var input = process.inputReader(StandardCharsets.UTF_8);
                  var output = process.outputWriter(StandardCharsets.UTF_8)) {
-                while (process.isAlive() && !closing) {
-                    while (input.ready()) {
-                        String line = input.readLine();
-                        if (line == null) break;
-                        response(line);
+                Thread reader = Thread.ofVirtual().name("TikTok events").start(() -> {
+                    try {
+                        String line;
+                        while ((line = input.readLine()) != null) response(line);
+                    } catch (IOException ignored) {
+                        // The helper pipe closes on shutdown.
                     }
-                    String command = commands.poll(40, TimeUnit.MILLISECONDS);
-                    if (command != null) {
-                        output.write(command + "\n");
-                        output.flush();
-                    }
-                }
-                if (process.isAlive()) {
-                    output.write("STOP\n");
+                });
+                while (process.isAlive()) {
+                    String command = commands.poll(1, TimeUnit.SECONDS);
+                    if (command == null) continue;
+                    output.write(command + "\n");
                     output.flush();
+                    if (command.equals("STOP")) break;
                 }
-                if (process.waitFor(5, TimeUnit.SECONDS)) {
-                    String line;
-                    while ((line = input.readLine()) != null) response(line);
-                }
+                if (process.waitFor(5, TimeUnit.SECONDS)) reader.join(500);
             } finally {
                 if (process.isAlive()) process.destroy();
             }
@@ -135,11 +146,19 @@ final class TikTokBridge {
         }
     }
 
+    static boolean isExitEvent(String line) {
+        return "EXIT_INTERACT".equals(line);
+    }
+
     private void response(String line) {
         if (line.startsWith("READY ")) window = Long.parseLong(line.substring(6));
         else if ("INTERACTIVE".equals(line)) interactive = true;
         else if ("PASSIVE".equals(line)) interactive = false;
-        else if ("NO_EDGE".equals(line)) error = "missing";
+        else if (isExitEvent(line)) {
+            interactive = false;
+            var client = MinecraftClient.getInstance();
+            client.execute(() -> TikTokOverlay.exitEvent(client, this));
+        } else if ("NO_EDGE".equals(line)) error = "missing";
         else if ("STOPPED".equals(line)) cleanExit = true;
     }
 

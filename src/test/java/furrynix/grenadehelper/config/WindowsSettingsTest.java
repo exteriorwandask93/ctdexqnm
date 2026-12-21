@@ -27,6 +27,8 @@ class WindowsSettingsTest {
         assertFalse(settings.display.borderlessFullscreen);
         assertFalse(settings.display.autoSwitchDisplayMode);
         assertFalse(settings.hud.tiktokEnabled);
+        assertFalse(settings.hud.tiktokHideWhenInactive);
+        assertEquals(192, settings.hud.tiktokHeight);
         assertEquals("", settings.hud.tiktokProxy);
         assertFalse(settings.hud.tiktokStretchCompensate);
         assertEquals(DisplayMode.DESKTOP, DisplayMode.saved(settings.display));
@@ -106,6 +108,32 @@ class WindowsSettingsTest {
         assertFalse(hud.tiktokEnabled);
         assertEquals("", hud.tiktokProxy);
         assertTrue(hud.music.enabled);
+    }
+
+    @Test
+    void migratesWidthOnlyOverlayWithoutLosingProxyOrAccountSettings() throws IOException {
+        Files.writeString(dir.resolve("ui.json"), """
+                {"schemaVersion":7,"hud":{"tiktokEnabled":true,"tiktokWidth":144,"tiktokProxy":"localhost:1080",
+                    "tiktokPosition":{"offsetX":37},"tiktokStretchCompensate":true}}
+                """);
+        var store = load();
+        var hud = store.settings().hud;
+        assertEquals(256, hud.tiktokHeight);
+        assertEquals(144, hud.tiktokWidth);
+        assertEquals(37, hud.tiktokPosition.offsetX);
+        assertEquals("localhost:1080", hud.tiktokProxy);
+        assertTrue(hud.tiktokEnabled && hud.tiktokStretchCompensate);
+        assertFalse(hud.tiktokHideWhenInactive);
+        hud.tiktokHideWhenInactive = true;
+        hud.tiktokHeight = 300;
+        hud.tiktokWidth = 320;
+        store.markDirty();
+        store.flush();
+        var saved = load().settings().hud;
+        assertEquals(300, saved.tiktokHeight);
+        assertEquals(320, saved.tiktokWidth);
+        assertTrue(saved.tiktokHideWhenInactive);
+        assertEquals("localhost:1080", saved.tiktokProxy);
     }
 
     @Test

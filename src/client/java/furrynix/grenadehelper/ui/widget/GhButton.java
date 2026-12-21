@@ -23,13 +23,12 @@ import java.util.function.Supplier;
 public class GhButton extends GhComponent {
     public enum Variant { PRIMARY, SECONDARY, GHOST, DANGER }
 
-    private static final long ARM_TIMEOUT_MS = 2500L;
-
     private final Supplier<String> label;
     private Variant variant;
     private Icons icon;
     private Runnable onClick;
-    private boolean twoStep;
+    private long armTimeoutMs;
+    private String confirmKey;
     private long armedAt = -1L;
     private boolean pressed;
     private BooleanSupplier enabledWhen;
@@ -61,7 +60,12 @@ public class GhButton extends GhComponent {
 
     /** Danger confirm: first activation arms ("Confirm?") for 2500 ms, second activation runs the action. */
     public GhButton twoStep() {
-        this.twoStep = true;
+        return twoStep(2500L, "fc.ui.common.confirm");
+    }
+
+    public GhButton twoStep(long timeoutMs, String promptKey) {
+        armTimeoutMs = timeoutMs;
+        confirmKey = promptKey;
         return this;
     }
 
@@ -98,7 +102,7 @@ public class GhButton extends GhComponent {
     }
 
     public boolean armed() {
-        return armedAt >= 0 && AnimClock.now() - armedAt < ARM_TIMEOUT_MS;
+        return armedAt >= 0 && AnimClock.now() - armedAt < armTimeoutMs;
     }
 
     public void disarm() {
@@ -151,9 +155,9 @@ public class GhButton extends GhComponent {
     }
 
     public void activate() {
-        if (twoStep && !armed()) {
+        if (armTimeoutMs > 0 && !armed()) {
             armedAt = AnimClock.now();
-            armAnim.restart(1F, 0F, ARM_TIMEOUT_MS, Easing.LINEAR);
+            armAnim.restart(1F, 0F, armTimeoutMs, Easing.LINEAR);
             return;
         }
         armedAt = -1L;
@@ -171,7 +175,7 @@ public class GhButton extends GhComponent {
 
     @Override
     public void render(GhRender r) {
-        String text = armed() ? Tr.t("fc.ui.common.confirm") : label == null ? null : label.get();
+        String text = armed() ? Tr.t(confirmKey) : label == null ? null : label.get();
         if (!active() && contains(r.mouseX(), r.mouseY()) && disabledReason != null) {
             String reason = disabledReason.get();
             if (reason != null && !reason.isEmpty()) {

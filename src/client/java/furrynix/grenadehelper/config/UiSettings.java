@@ -135,7 +135,9 @@ public final class UiSettings {
         public boolean tiktokEnabled;
         public String tiktokProxy = "";
         public boolean tiktokStretchCompensate;
+        public boolean tiktokHideWhenInactive;
         public int tiktokWidth = 108;
+        public int tiktokHeight;
         public int tiktokOpacity = 90;
         public InfoOverlay tiktokPosition = new InfoOverlay();
     }
@@ -396,7 +398,10 @@ public final class UiSettings {
         // Do not silently connect directly when an on-disk proxy is malformed.
         if (proxy.isEmpty()) hud.tiktokEnabled = false;
         hud.tiktokProxy = proxy.orElse("");
-        hud.tiktokWidth = Math.clamp(hud.tiktokWidth, 60, 240);
+        hud.tiktokWidth = Math.clamp(hud.tiktokWidth, 1, 16_384);
+        // v1.2.0 stored only the width in GUI units.
+        if (hud.tiktokHeight <= 0) hud.tiktokHeight = Math.round(hud.tiktokWidth * 16F / 9);
+        hud.tiktokHeight = Math.min(hud.tiktokHeight, 16_384);
         hud.tiktokOpacity = Math.clamp(hud.tiktokOpacity, 10, 100);
         if (hud.tiktokPosition == null) hud.tiktokPosition = new InfoOverlay();
         normalizePosition(hud.tiktokPosition);
