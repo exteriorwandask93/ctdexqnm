@@ -1,0 +1,167 @@
+name: Release
+
+# Repository-agnostic: everything project-specific comes from this repository's Actions secrets and variables
+# (Settings → Secrets and variables → Actions), so the workflow keeps working after a fork or a repository move.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Upload the obfuscated jar to Supabase Storage"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ACCESS_ED25519_PUBLIC_KEY: ${{ secrets.ACCESS_ED25519_PUBLIC_KEY }}
+      # Tag pushes always publish; manual runs publish only when requested.
+      UPLOAD: ${{ github.event_name == 'push' || inputs.upload }}
+      # Not sensitive, so either a secret or a repository variable works; the bucket falls back to the documented name.
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+      UPDATE_STORAGE_BUCKET: ${{ secrets.UPDATE_STORAGE_BUCKET || vars.UPDATE_STORAGE_BUCKET || 'mod-releases' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Resolve and validate version
+        id: version
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '[:space:]')"
+          if [ -z "$version" ]; then
+            echo "::error::mod_version is missing from gradle.properties."
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            tag_version="${GITHUB_REF_NAME#v}"
+            if [ "$tag_version" != "$version" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match mod_version=$version in gradle.properties."
+              exit 1
+            fi
+          fi
+          base="$(sed -n 's/^archives_base_name=//p' gradle.properties | tr -d '[:space:]')"
+          if [ -z "$base" ]; then
+            echo "::error::archives_base_name is missing from gradle.properties."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+
+      - name: Require signing public key
+        run: |
+          if [ -z "$ACCESS_ED25519_PUBLIC_KEY" ]; then
+            echo "::error::Secret ACCESS_ED25519_PUBLIC_KEY is not set; a release without it cannot grant access."
+            exit 1
+          fi
+
+      - name: Require Supabase upload secrets
+        if: env.UPLOAD == 'true'
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          missing=""
+          [ -n "$SUPABASE_URL" ] || missing="$missing SUPABASE_URL"
+          [ -n "$SUPABASE_SERVICE_ROLE_KEY" ] || missing="$missing SUPABASE_SERVICE_ROLE_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing Actions settings for the Supabase upload in ${GITHUB_REPOSITORY}:$missing"
+            exit 1
+          fi
+
+      - name: Test, build and obfuscate
+        run: ./gradlew --no-daemon clean test build obfuscateRelease
+
+      - name: Locate release jar and write checksum
+        id: artifact
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BASE: ${{ steps.version.outputs.base }}
+        run: |
+          set -euo pipefail
+          jar="build/libs/${BASE}-${VERSION}-release-obf.jar"
+          if [ ! -f "$jar" ]; then
+            echo "::error::Expected $jar was not produced."
+            ls -l build/libs || true
+            exit 1
+          fi
+          unzip -p "$jar" fabric.mod.json | jq -e --arg version "$VERSION" \
+            '.id == "furrynixclient" and .version == $version' >/dev/null
+          unzip -p "$jar" META-INF/fc-integrity.properties | grep . >/dev/null
+          name="$(basename "$jar")"
+          (cd build/libs && sha256sum "$name" > "$name.sha256")
+          cat "$jar.sha256"
+          echo "jar=$jar" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.version.outputs.base }}-${{ steps.version.outputs.version }}-release-obf
+          path: |
+            ${{ steps.artifact.outputs.jar }}
+            ${{ steps.artifact.outputs.jar }}.sha256
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload to private Supabase Storage
+        if: env.UPLOAD == 'true'
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VERSION: ${{ steps.version.outputs.version }}
+          JAR: ${{ steps.artifact.outputs.jar }}
+          NAME: ${{ steps.artifact.outputs.name }}
+        run: |
+          set -euo pipefail
+          # Must match defaultStoragePath() in supabase/functions/_shared/release-policy.ts.
+          prefix="releases/v${VERSION}"
+          base="${SUPABASE_URL%/}/storage/v1/object/${UPDATE_STORAGE_BUCKET}/${prefix}"
+          auth=(-H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}")
+          # Legacy service_role keys are JWTs; new sb_secret_ keys go in apikey only.
+          case "$SUPABASE_SERVICE_ROLE_KEY" in
+            eyJ*) auth+=(-H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}") ;;
+          esac
+          upload() {
+            curl --fail-with-body -sS -X POST "${base}/$2" \
+              "${auth[@]}" \
+              -H "x-upsert: true" \
+              -H "Content-Type: $3" \
+              --data-binary "@$1"
+            echo
+          }
+          upload "$JAR" "$NAME" "application/java-archive"
+          upload "$JAR.sha256" "$NAME.sha256" "text/plain"
+          echo "Uploaded ${prefix}/${NAME} and its checksum to bucket ${UPDATE_STORAGE_BUCKET}."
+
+      - name: Summarize
+        if: always()
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          NAME: ${{ steps.artifact.outputs.name }}
+        run: |
+          {
+            echo "### ${GITHUB_REPOSITORY} · v${VERSION:-unknown}"
+            echo ""
+            echo "- Ref: \`${GITHUB_REF_NAME}\` (\`${GITHUB_SHA::7}\`)"
+            echo "- Jar: \`${NAME:-not built}\`"
+            if [ "$UPLOAD" = "true" ]; then
+              echo "- Storage: \`${UPDATE_STORAGE_BUCKET}/releases/v${VERSION}/\`"
+              echo "- Next: \`supabase secrets set LATEST_CLIENT_VERSION=${VERSION}\` to offer the update in the mod menu."
+            else
+              echo "- Storage: upload skipped (manual run without **Upload**)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

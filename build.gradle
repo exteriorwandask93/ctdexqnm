@@ -1,0 +1,235 @@
+import furrynix.grenadehelper.build.FinalizeReleaseJar
+import furrynix.grenadehelper.build.GenerateReleaseSessionKey
+import furrynix.grenadehelper.build.HardenReleaseJar
+import net.fabricmc.loom.LoomGradleExtension
+import net.fabricmc.loom.api.mappings.layered.MappingsNamespace
+
+plugins {
+    id 'fabric-loom' version '1.17-SNAPSHOT'
+    id 'maven-publish'
+}
+
+configurations {
+    proguard
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+loom {
+    splitEnvironmentSourceSets()
+
+    mods {
+        create(project.mod_id) {
+            sourceSet sourceSets.client
+        }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    proguard 'com.guardsquare:proguard-base:7.5.0'
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Pure-logic tests (LOD resolver, settings store) live in src/test and compile against the client source set.
+sourceSets {
+    test {
+        compileClasspath += sourceSets.client.output + sourceSets.client.compileClasspath
+        runtimeClasspath += sourceSets.client.output + sourceSets.client.runtimeClasspath
+    }
+}
+
+def releaseSessionKeySourceDir = layout.buildDirectory.dir(
+        'generated/sources/releaseSessionKey/client')
+tasks.register('generateReleaseSessionKey', GenerateReleaseSessionKey) {
+    outputDirectory.set(releaseSessionKeySourceDir)
+    encodedPublicKey.set(providers.gradleProperty('accessEd25519PublicKey')
+            .orElse(providers.environmentVariable('ACCESS_ED25519_PUBLIC_KEY'))
+            .orElse(''))
+}
+sourceSets.client.java.srcDir(tasks.named('generateReleaseSessionKey'))
+
+test {
+    useJUnitPlatform()
+}
+
+processResources {
+    inputs.property 'version', project.version
+
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+}
+
+java {
+    withSourcesJar()
+
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+jar {
+    manifest {
+        attributes 'Main-Class': 'furrynix.grenadehelper.ReleaseInstaller',
+                'Implementation-Version': project.version
+    }
+    inputs.property 'archivesName', project.base.archivesName
+
+    from('LICENSE') {
+        rename { "${it}_${inputs.properties.archivesName}" }
+    }
+}
+
+publishing {
+    publications {
+        create('mavenJava', MavenPublication) {
+            artifactId = project.archives_base_name
+            from components.java
+        }
+    }
+}
+
+def obfuscationDir = layout.buildDirectory.dir("obfuscation")
+def obfuscatedNamedJarFile = obfuscationDir.map { it.file("${project.archives_base_name}-${project.version}-named-obf.jar") }
+def hardenedNamedJarFile = obfuscationDir.map { it.file("${project.archives_base_name}-${project.version}-named-hardened.jar") }
+def remappedObfuscatedJarFile = obfuscationDir.map { it.file("${project.archives_base_name}-${project.version}-release-obf-remapped.jar") }
+def obfuscatedJarFile = layout.buildDirectory.file("libs/${project.archives_base_name}-${project.version}-release-obf.jar")
+
+String proguardPath(File file) {
+    return file.absolutePath.replace('\\', '/')
+}
+
+tasks.register('writeReleaseProguardConfig') {
+    dependsOn tasks.jar
+    // The config names the versioned jars: without inputs a version bump would keep the previous release's paths.
+    inputs.files(tasks.jar)
+    inputs.property('version', project.version.toString())
+    inputs.property('archivesName', project.archives_base_name)
+    outputs.file(obfuscationDir.map { it.file("release.pro") })
+
+    doLast {
+        File configFile = outputs.files.singleFile
+        configFile.parentFile.mkdirs()
+
+        File inputJar = tasks.jar.archiveFile.get().asFile
+        File outputJar = obfuscatedNamedJarFile.get().asFile
+        File mappingFile = obfuscationDir.get().file("mapping.txt").asFile
+
+        Set<String> libraryLines = new LinkedHashSet<>()
+        fileTree("${System.getProperty('java.home')}/jmods").matching { include '*.jmod' }.files.each { file ->
+            libraryLines << "-libraryjars '${proguardPath(file)}'(!**.jar;!module-info.class)"
+        }
+        fileTree("${project.projectDir}/.gradle/loom-cache/minecraftMaven/net/minecraft").matching { include '**/*.jar' }.files.each { file ->
+            libraryLines << "-libraryjars '${proguardPath(file)}'"
+        }
+        configurations.compileClasspath.files.each { file ->
+            libraryLines << "-libraryjars '${proguardPath(file)}'"
+        }
+
+        configFile.text = """
+-injars '${proguardPath(inputJar)}'
+-outjars '${proguardPath(outputJar)}'
+-printmapping '${proguardPath(mappingFile)}'
+-adaptclassstrings
+-repackageclasses
+-overloadaggressively
+-useuniqueclassmembernames
+-keepattributes Signature,InnerClasses,EnclosingMethod,NestHost,NestMembers,PermittedSubclasses,Record,*Annotation*
+-keep class furrynix.grenadehelper.ReleaseInstaller {
+    public static void main(java.lang.String[]);
+}
+-keep class furrynix.grenadehelper.FurrynixClient {
+    public <init>();
+    public void onInitializeClient();
+}
+-keepclassmembers class * implements net.fabricmc.api.ClientModInitializer {
+    public void onInitializeClient();
+}
+-keepclassmembernames class furrynix.grenadehelper.config.** {
+    <fields>;
+}
+-keepclassmembers class furrynix.grenadehelper.config.** {
+    <fields>;
+}
+-keepclassmembers enum furrynix.grenadehelper.config.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keep @org.spongepowered.asm.mixin.Mixin class * {
+    *;
+}
+-keepclassmembers class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
+-dontnote
+-dontwarn
+-ignorewarnings
+${libraryLines.join(System.lineSeparator())}
+""".stripIndent().trim() + System.lineSeparator()
+    }
+}
+
+tasks.register('obfuscateNamedRelease', JavaExec) {
+    dependsOn tasks.named('writeReleaseProguardConfig')
+    group = 'build'
+    description = 'Builds an obfuscated named jar without changing project sources.'
+    classpath = configurations.proguard
+    mainClass = 'proguard.ProGuard'
+    args "@${obfuscationDir.get().file('release.pro').asFile.absolutePath}"
+}
+
+tasks.register('hardenNamedRelease', HardenReleaseJar) {
+    dependsOn tasks.named('obfuscateNamedRelease')
+    group = 'build'
+    description = 'Hardens ProGuard output and verifies transformed JVM bytecode.'
+    inputJar.set(obfuscatedNamedJarFile)
+    mappingFile.set(obfuscationDir.map { it.file('mapping.txt') })
+    outputJar.set(hardenedNamedJarFile)
+    compileClasspath.from(sourceSets.client.compileClasspath)
+}
+
+tasks.register('remapObfuscatedRelease', net.fabricmc.loom.task.RemapJarTask) {
+    dependsOn tasks.named('hardenNamedRelease')
+    group = 'fabric'
+    description = 'Remaps the obfuscated release jar to intermediary mappings.'
+    getInputFile().set(hardenedNamedJarFile)
+    getClasspath().from(tasks.named('jar'))
+    getSourceNamespace().set('named')
+    getTargetNamespace().set('intermediary')
+    getAddNestedDependencies().set(false)
+    getArchiveFileName().set("${project.archives_base_name}-${project.version}-release-obf-remapped.jar")
+    getDestinationDirectory().set(obfuscationDir)
+}
+
+tasks.register('finalizeObfuscatedRelease', FinalizeReleaseJar) {
+    dependsOn tasks.named('remapObfuscatedRelease')
+    group = 'build'
+    description = 'Verifies the remapped release and writes the class integrity index.'
+    inputJar.set(remappedObfuscatedJarFile)
+    outputJar.set(obfuscatedJarFile)
+    def loomExtension = LoomGradleExtension.get(project)
+    releaseClasspath.from(loomExtension.getMinecraftJarsCollection(MappingsNamespace.INTERMEDIARY))
+    releaseClasspath.from(loomExtension.compileRemapConfigurations.collect { it.sourceConfiguration })
+    releaseClasspath.from(sourceSets.client.compileClasspath)
+}
+
+tasks.register('obfuscateRelease') {
+    dependsOn tasks.named('finalizeObfuscatedRelease')
+    group = 'build'
+    description = 'Builds, hardens, remaps, and verifies the obfuscated release jar.'
+}

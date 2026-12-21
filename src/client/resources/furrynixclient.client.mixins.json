@@ -1,0 +1,20 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "furrynix.grenadehelper.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "EntityRendererMixin",
+    "FogRendererMixin",
+    "GameRendererMixin",
+    "HeldItemRendererMixin",
+    "JumpCircleMixin",
+    "NativeImageMixin",
+    "SkyRenderingMixin",
+    "WorldMixin",
+    "WorldRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

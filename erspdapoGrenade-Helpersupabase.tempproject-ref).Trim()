@@ -1,0 +1,47 @@
+[1mdiff --git a/supabase/functions/_shared/access-request.ts b/supabase/functions/_shared/access-request.ts[m
+[1mindex 0bd3866..1627406 100644[m
+[1m--- a/supabase/functions/_shared/access-request.ts[m
+[1m+++ b/supabase/functions/_shared/access-request.ts[m
+[36m@@ -211,7 +211,7 @@[m [mexport const deniedMessage = (status: AccessStatus) => {[m
+     case "expired":[m
+       return "Access for this device has expired.";[m
+     default:[m
+[31m-      return "This device is not on the GrenadeHelper allowlist.";[m
+[32m+[m[32m      return "This device is not on the Furrynix Client allowlist.";[m
+   }[m
+ };[m
+ [m
+[1mdiff --git a/supabase/functions/_shared/release-policy.ts b/supabase/functions/_shared/release-policy.ts[m
+[1mindex 9844e1b..877824f 100644[m
+[1m--- a/supabase/functions/_shared/release-policy.ts[m
+[1m+++ b/supabase/functions/_shared/release-policy.ts[m
+[36m@@ -24,7 +24,7 @@[m [mexport type SignDownload = ([m
+ ) => Promise<string | null>;[m
+ [m
+ export const DOWNLOAD_URL_TTL_SECONDS = 10 * 60;[m
+[31m-export const RELEASE_ARTIFACT_PREFIX = "grenadehelper";[m
+[32m+[m[32mexport const RELEASE_ARTIFACT_PREFIX = "furrynix-client";[m
+ const MAX_CHANGELOG_LENGTH = 500;[m
+ const SEMVER_PATTERN = /^v?(\d{1,9})\.(\d{1,9})\.(\d{1,9})$/;[m
+ [m
+[36m@@ -194,6 +194,6 @@[m [mexport const updateRequiredMessage = ([m
+   evaluation: VersionEvaluation,[m
+   hasDownload: boolean,[m
+ ) =>[m
+[31m-  `This GrenadeHelper version is no longer supported. Update to ${evaluation.minVersion} or newer${[m
+[32m+[m[32m  `This Furrynix Client version is no longer supported. Update to ${evaluation.minVersion} or newer${[m
+     hasDownload ? " using the download link" : ""[m
+   }.`;[m
+[1mdiff --git a/supabase/functions/verify-access/index.ts b/supabase/functions/verify-access/index.ts[m
+[1mindex a723cf3..497b711 100644[m
+[1m--- a/supabase/functions/verify-access/index.ts[m
+[1m+++ b/supabase/functions/verify-access/index.ts[m
+[36m@@ -253,7 +253,7 @@[m [mexport default {[m
+     if (exp <= now) {[m
+       return json({[m
+         allowed: false,[m
+[31m-        message: "This device is not on the GrenadeHelper allowlist.",[m
+[32m+[m[32m        message: "This device is not on the Furrynix Client allowlist.",[m
+       }, 403);[m
+     }[m
+ [m

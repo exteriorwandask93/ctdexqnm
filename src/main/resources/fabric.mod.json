@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "furrynixclient",
+  "version": "${version}",
+  "name": "Furrynix Client",
+  "description": "Client visuals, customizable HUD, music controls and interface themes for Minecraft.",
+  "authors": [
+    "Furrynix"
+  ],
+  "contact": {
+    "sources": "https://github.com/Webbripruner/furrynix-client",
+    "issues": "https://github.com/Webbripruner/furrynix-client/issues"
+  },
+  "icon": "assets/furrynixclient/icon.png",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "furrynix.grenadehelper.FurrynixClient"
+    ]
+  },
+  "mixins": [
+    {
+      "config": "furrynixclient.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

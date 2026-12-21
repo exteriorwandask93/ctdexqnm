@@ -1,0 +1,16 @@
+.gradle/
+bin/
+/build/
+/buildSrc/build/
+run/
+out/
+
+*.class
+*.log
+*.iml
+
+.idea/
+.vscode/
+
+# Supabase CLI scratch files
+supabase/.temp/
