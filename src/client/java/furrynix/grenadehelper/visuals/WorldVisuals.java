@@ -33,6 +33,7 @@ public final class WorldVisuals {
     public static SkyStyle activeSky() {
         UiSettings.Visuals visuals = settings();
         if (!atmosphereOn(visuals) || visuals.sky == null || visuals.sky == UiSettings.SkyPreset.SERVER
+                || (visuals.sky == UiSettings.SkyPreset.IMAGE && SkyImages.texture() == null)
                 || skyUnavailable || ShaderCompat.shaderPackActive()) {
             return null;
         }

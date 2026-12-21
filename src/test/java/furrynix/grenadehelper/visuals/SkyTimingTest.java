@@ -159,7 +159,7 @@ class SkyTimingTest {
             assertEquals((style.horizonRgb() >> 8 & 0xFF) / 255F, style.horizonGreen(), 1e-6F);
             assertEquals((style.horizonRgb() & 0xFF) / 255F, style.horizonBlue(), 1e-6F);
         }
-        assertEquals(12, custom, "twelve custom skies");
+        assertEquals(20, custom, "eighteen animations, an image and a solid color");
         assertEquals(SkyStyle.values().length, custom);
         assertTrue(shader.contains("FogColor") && shader.contains("Horizon"), "the sky blends into fog at the horizon");
     }

@@ -8,6 +8,8 @@ import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.AddressMode;
+import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import furrynix.grenadehelper.FurrynixClient;
@@ -18,6 +20,7 @@ import net.minecraft.client.gl.MappableRingBuffer;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gl.UniformType;
 import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.texture.MissingSprite;
 import net.minecraft.util.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -58,15 +61,17 @@ public final class SkyRenderer {
             if (!prepare()) {
                 return false;
             }
-            CLOCK.frame(AnimClock.reduceMotion(), UiRuntime.settings().visuals.skySpeed);
+            var visuals = UiRuntime.settings().visuals;
+            CLOCK.frame(AnimClock.reduceMotion(), visuals.skySpeed);
             CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
             GpuBuffer block = uniforms.getBlocking();
             try (GpuBuffer.MappedView view = encoder.mapBuffer(block, false, true)) {
                 ByteBuffer data = view.data().order(java.nio.ByteOrder.nativeOrder());
                 // std140: vec4 Params at 0, vec4 Horizon at 16.
-                data.putFloat(0, CLOCK.seconds()).putFloat(4, style.shaderId()).putFloat(8, 0F).putFloat(12, 0F);
+                data.putFloat(0, CLOCK.seconds()).putFloat(4, style.shaderId())
+                        .putFloat(8, (float) Math.toRadians(visuals.skyRotation)).putFloat(12, visuals.skyBrightness / 100F);
                 data.putFloat(16, style.horizonRed()).putFloat(20, style.horizonGreen())
-                        .putFloat(24, style.horizonBlue()).putFloat(28, 1F);
+                        .putFloat(24, style.horizonBlue()).putFloat(28, visuals.panoramic ? 1F : 0F);
             }
             GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
                     .write(RenderSystem.getModelViewMatrix(), WHITE, NO_OFFSET, IDENTITY);
@@ -78,6 +83,10 @@ public final class SkyRenderer {
                 RenderSystem.bindDefaultUniforms(pass);
                 pass.setUniform("DynamicTransforms", transforms);
                 pass.setUniform("GhSky", block);
+                var image = style == SkyStyle.IMAGE ? SkyImages.texture()
+                        : MinecraftClient.getInstance().getTextureManager().getTexture(MissingSprite.getMissingSpriteId());
+                pass.bindTexture("SkyImage", image.getGlTextureView(), RenderSystem.getSamplerCache().get(
+                        AddressMode.REPEAT, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.LINEAR, false));
                 pass.draw(0, 3);
             }
             uniforms.rotate();
@@ -94,6 +103,7 @@ public final class SkyRenderer {
                     .withLocation(Identifier.of(FurrynixClient.MOD_ID, "pipeline/custom_sky"))
                     .withVertexShader(SHADER)
                     .withFragmentShader(SHADER)
+                    .withSampler("SkyImage")
                     .withUniform("GhSky", UniformType.UNIFORM_BUFFER)
                     .withVertexFormat(VertexFormats.EMPTY, VertexFormat.DrawMode.TRIANGLES)
                     .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)

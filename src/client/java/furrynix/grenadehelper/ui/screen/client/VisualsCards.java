@@ -18,12 +18,10 @@ import furrynix.grenadehelper.ui.widget.GhSlider;
 import furrynix.grenadehelper.ui.widget.GhToastHost;
 import furrynix.grenadehelper.ui.widget.GhToggle;
 import furrynix.grenadehelper.visuals.LightingPresets;
-import furrynix.grenadehelper.visuals.SkyStyle;
 import furrynix.grenadehelper.visuals.TimeOverride;
 import furrynix.grenadehelper.visuals.WorldVisuals;
 import net.minecraft.client.MinecraftClient;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -57,13 +55,11 @@ final class VisualsCards {
 
     static void build(ClientConfigScreen host, List<GhModuleCard> out) {
         GhModuleCard sky = new GhModuleCard(ClientModules.byId("sky"), false);
-        sky.row(GhFieldRow.stacked(() -> Tr.t("fc.ui.visuals.sky"),
-                new GhAccordion<UiSettings.SkyPreset>(() -> Arrays.asList(UiSettings.SkyPreset.values()), () -> v().sky,
-                        value -> edit(() -> v().sky = value), VisualsCards::skyLabel).dot(VisualsCards::skyDot), GhAccordion.HEAD_H));
+        sky.row(new SkyPicker());
+        sky.keyword(() -> Tr.t("fc.ui.visuals.sky_speed")).keyword(() -> Tr.t("fc.ui.sky.file"));
         for (UiSettings.SkyPreset preset : UiSettings.SkyPreset.values()) {
             sky.keyword(() -> skyLabel(preset));
         }
-        sky.row(slider("sky_speed", 20, 250, 10, () -> v().skySpeed, x -> v().skySpeed = x, VisualsCards::speed));
         sky.row(GhFieldRow.stacked(() -> Tr.t("fc.ui.visuals.time"),
                 new GhAccordion<UiSettings.TimeMode>(() -> TIMES, () -> v().timeMode,
                         value -> edit(() -> v().timeMode = value), VisualsCards::timeLabel), GhAccordion.HEAD_H));
@@ -144,11 +140,11 @@ final class VisualsCards {
                 }), fallback), 16, 16));
     }
 
-    private static String speed(double percent) {
+    static String speed(double percent) {
         return String.format(Locale.ROOT, "%.1f×", percent / 100);
     }
 
-    private static GhFieldRow slider(String key, int min, int max, int step, IntSupplier read,
+    static GhFieldRow slider(String key, int min, int max, int step, IntSupplier read,
                                      IntConsumer write, DoubleFunction<String> format) {
         return GhFieldRow.slider(() -> Tr.t("fc.ui.visuals." + key),
                 new GhSlider(min, max, step, read::getAsInt, x -> edit(() -> write.accept((int) Math.round(x))), format));
@@ -163,7 +159,7 @@ final class VisualsCards {
                 new GhAccordion<>(() -> options, read, x -> edit(() -> write.accept(x)), name), GhAccordion.HEAD_H));
     }
 
-    private static UiSettings.Visuals v() {
+    static UiSettings.Visuals v() {
         return UiRuntime.settings().visuals;
     }
 
@@ -192,13 +188,8 @@ final class VisualsCards {
                 }), value -> Math.round(value) + "%"));
     }
 
-    private static String skyLabel(UiSettings.SkyPreset preset) {
+    static String skyLabel(UiSettings.SkyPreset preset) {
         return Tr.t("fc.ui.visuals.sky." + preset.name().toLowerCase(Locale.ROOT));
-    }
-
-    private static Integer skyDot(UiSettings.SkyPreset preset) {
-        SkyStyle style = SkyStyle.of(preset);
-        return style == null ? null : 0xFF000000 | style.ambientRgb();
     }
 
     private static String presetLabel(UiSettings.LightingPreset preset) {
@@ -219,7 +210,8 @@ final class VisualsCards {
         if (ShaderCompat.shaderPackActive()) {
             return Tr.t("fc.ui.visuals.note_shaders");
         }
-        if (AnimClock.reduceMotion() && v().sky != UiSettings.SkyPreset.SERVER) {
+        if (AnimClock.reduceMotion() && v().sky != UiSettings.SkyPreset.SERVER
+                && v().sky != UiSettings.SkyPreset.IMAGE && v().sky != UiSettings.SkyPreset.SOLID) {
             return Tr.t("fc.ui.visuals.note_reduced");
         }
         return Tr.t("fc.ui.visuals.sky_note");

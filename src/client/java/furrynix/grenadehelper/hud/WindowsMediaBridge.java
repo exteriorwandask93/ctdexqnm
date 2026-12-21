@@ -22,7 +22,7 @@ final class WindowsMediaBridge implements AutoCloseable {
     private static final int POLL_MS = 850;
 
     record Track(String title, String artist, boolean playing, long position, long duration, double rate,
-                 long sampledAt, int[] cover) {
+                 long sampledAt, int[] cover, boolean canSeek) {
         double progress(long now) {
             if (duration <= 0) {
                 return 0;
@@ -37,7 +37,7 @@ final class WindowsMediaBridge implements AutoCloseable {
     }
 
     enum Command {
-        PREVIOUS("previous"), TOGGLE_PLAY_PAUSE("toggle"), NEXT("next");
+        PREVIOUS("previous"), TOGGLE_PLAY_PAUSE("toggle"), NEXT("next"), SEEK("SEEK");
 
         final String token;
 
@@ -50,13 +50,31 @@ final class WindowsMediaBridge implements AutoCloseable {
         return (command == null ? "" : command.token + " ") + (cover ? "cover\n" : "track\n");
     }
 
+    static String seekRequest(long positionMs, long durationMs) {
+        return "SEEK " + Math.clamp(positionMs, 0, Math.max(0, durationMs)) + "\n";
+    }
+
     static final class Commands {
-        private final ArrayBlockingQueue<Command> queue = new ArrayBlockingQueue<>(1);
+        private final ArrayBlockingQueue<Command> queue = new ArrayBlockingQueue<>(2);
+        private Seek target;
+        private record Seek(Track song, long position) {}
         private long last;
         private boolean sent;
 
+        synchronized void seek(Track song, long position) {
+            if (target == null) queue.add(Command.SEEK);
+            target = new Seek(song, position);
+        }
+
+        synchronized String takeSeek(Track latest, boolean cover) {
+            Seek seek = target;
+            target = null;
+            if (latest == null || !latest.canSeek || !latest.sameSong(seek.song)) return request(null, cover);
+            return seekRequest(seek.position, latest.duration);
+        }
+
         boolean offer(Command command, long time) {
-            if ((sent && time - last < 150) || !queue.offer(command)) {
+            if (command == Command.SEEK || (sent && time - last < 150) || !queue.isEmpty() || !queue.offer(command)) {
                 return false;
             }
             last = time;
@@ -97,6 +115,13 @@ final class WindowsMediaBridge implements AutoCloseable {
         return !closed && track != null && time - track.sampledAt() < 6000 && commands.offer(command, time);
     }
 
+    void seekTo(long positionMs) {
+        Track track = latest;
+        if (!closed && supported() && track != null && track.canSeek && now() - track.sampledAt < 6000) {
+            commands.seek(track, positionMs);
+        }
+    }
+
     static long now() {
         return TimeUnit.NANOSECONDS.toMillis(System.nanoTime());
     }
@@ -115,7 +140,12 @@ final class WindowsMediaBridge implements AutoCloseable {
                 Command pending = null;
                 while (!closed) {
                     boolean cover = wantCover;
-                    output.write(request(pending, cover));
+                    if (pending == Command.SEEK) {
+                        Thread.sleep(35);
+                        output.write(commands.takeSeek(latest, cover));
+                    } else {
+                        output.write(request(pending, cover));
+                    }
                     output.flush();
                     String line = input.readLine();
                     if (line == null) {
@@ -171,7 +201,8 @@ final class WindowsMediaBridge implements AutoCloseable {
             long duration = Math.max(0, json.get("duration").getAsLong());
             return new Track(title, artist, json.get("playing").getAsBoolean(),
                     Math.clamp(json.get("position").getAsLong(), 0, duration), duration,
-                    json.get("rate").getAsDouble(), now, cover);
+                    json.get("rate").getAsDouble(), now, cover, duration > 0
+                            && (!json.has("canSeek") || json.get("canSeek").isJsonNull() || json.get("canSeek").getAsBoolean()));
         } catch (RuntimeException ignored) {
             return null;
         }

@@ -52,7 +52,7 @@ Pushing a tag `v<mod_version>` runs `.github/workflows/release.yml`: it checks t
 
 ### Furrynix Client v1.0.0
 
-1. Keep the existing signing key pair and private bucket. Verify the Actions settings above in [Webbripruner/furrynix-client](https://github.com/Webbripruner/furrynix-client).
+1. Keep the existing signing key pair and private bucket. Verify the Actions settings above in [exteriorwandask93/ctdexqnm](https://github.com/exteriorwandask93/ctdexqnm).
 2. Push tag `v1.0.0` on the release commit. Confirm the Release workflow uploaded `releases/v1.0.0/furrynix-client-1.0.0-release-obf.jar` and its SHA-256 file before announcing the update.
 3. Deploy `supabase functions deploy verify-access` for the new artifact prefix. Remove any stale `UPDATE_STORAGE_PATH` override and set `supabase secrets set LATEST_CLIENT_VERSION=1.0.0`. Leave the minimum version unchanged until rollout is complete.
 4. Retire the obsolete sharing function in the Supabase dashboard if previously deployed. No client upgrade requires deleting stored data. Users on builds without update notifications need the release delivered privately.

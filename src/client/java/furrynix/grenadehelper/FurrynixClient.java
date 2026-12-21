@@ -4,6 +4,7 @@ import furrynix.grenadehelper.afk.AntiAfkController;
 import furrynix.grenadehelper.auth.SupabaseAccessController;
 import furrynix.grenadehelper.config.UiSettingsStore;
 import furrynix.grenadehelper.hud.InfoOverlay;
+import furrynix.grenadehelper.hud.Keystrokes;
 import furrynix.grenadehelper.hud.MusicOverlay;
 import furrynix.grenadehelper.ui.AccessGateScreen;
 import furrynix.grenadehelper.ui.ClientConfigScreen;
@@ -13,6 +14,7 @@ import furrynix.grenadehelper.ui.core.UiRuntime;
 import furrynix.grenadehelper.ui.module.ClientModules;
 import furrynix.grenadehelper.visuals.WorldEffects;
 import furrynix.grenadehelper.visuals.WorldVisuals;
+import furrynix.grenadehelper.visuals.SkyImages;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -41,6 +43,7 @@ public final class FurrynixClient implements ClientModInitializer {
         access = SupabaseAccessController.create();
         uiSettings = UiSettingsStore.loadDefault();
         UiRuntime.install(uiSettings);
+        SkyImages.refresh();
         MusicOverlay.registerInput();
         access.initialize(playerIdentity(MinecraftClient.getInstance()));
         openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
@@ -53,6 +56,7 @@ public final class FurrynixClient implements ClientModInitializer {
             access.tick(playerIdentity(client));
             boolean ready = access.proof().isPresent();
             uiSettings.tick();
+            SkyImages.tick();
             WorldVisuals.tick(client);
             if (client.world == null) {
                 WorldEffects.reset();
@@ -66,6 +70,7 @@ public final class FurrynixClient implements ClientModInitializer {
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             MusicOverlay.shutdown();
+            SkyImages.close();
             MenuBlur.restore(client);
             uiSettings.flush();
         });
@@ -75,6 +80,7 @@ public final class FurrynixClient implements ClientModInitializer {
                     // Keeps the animation timeline moving in-game, where no menu frame advances it.
                     AnimClock.frame();
                     InfoOverlay.renderHud(context, access);
+                    Keystrokes.renderHud(context, access);
                     if (!(MinecraftClient.getInstance().currentScreen instanceof ClientConfigScreen)) {
                         MusicOverlay.renderHud(context, access);
                     }

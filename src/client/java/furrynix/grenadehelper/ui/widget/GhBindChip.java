@@ -18,7 +18,7 @@ import java.util.function.Supplier;
 
 /**
  * Key chip in a module header: shows the bound key (or "None"). A click arms it; the next key is bound, Backspace or
- * Delete clears the bind and Escape cancels.
+ * Delete clears the bind and Escape cancels. Right-click clears directly.
  */
 public final class GhBindChip extends GhComponent {
     public static final int HEIGHT = 12;
@@ -56,6 +56,11 @@ public final class GhBindChip extends GhComponent {
 
     @Override
     public boolean mouseClicked(GhMouse mouse) {
+        if (enabled && mouse.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+            listening = false;
+            onBind.accept(0);
+            return true;
+        }
         if (!mouse.left() || !enabled) {
             return false;
         }

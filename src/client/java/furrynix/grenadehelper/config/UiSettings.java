@@ -30,7 +30,8 @@ public final class UiSettings {
 
     /** SERVER keeps the sky the server and resource pack define; every other value draws a custom sky. */
     public enum SkyPreset { SERVER, AURORA_NIGHT, COSMIC_NEBULA, SYNTHWAVE_DUSK, CRIMSON_SUNSET, MOODY_OVERCAST,
-        STARRY_MIDNIGHT, BLACK_HOLE, SOLAR_VORTEX, MIDNIGHT_INDIGO, SILVER_STORM, BLOOD_ECLIPSE, ASTRAL_RIFT }
+        STARRY_MIDNIGHT, BLACK_HOLE, SOLAR_VORTEX, MIDNIGHT_INDIGO, SILVER_STORM, BLOOD_ECLIPSE, ASTRAL_RIFT,
+        SAKURA_TWILIGHT, DEEP_VOID, PEARL_HALO, TIDAL_LIGHT, EMBER_RAIN, PRISM_ARC, IMAGE, SOLID }
     public enum FontFace { INTER, ONEST, MANROPE, RUBIK, JETBRAINS, VANILLA }
     public enum EffectColor { ACCENT, CUSTOM, RAINBOW, GRADIENT }
     public enum JumpStyle { TACTICAL, NEON, DOUBLE }
@@ -121,9 +122,10 @@ public final class UiSettings {
     public static final class Hud {
         public InfoOverlay overlay = new InfoOverlay();
         public Music music = new Music();
+        public Keystrokes keystrokes = new Keystrokes();
     }
 
-    public static final class InfoOverlay {
+    public static class InfoOverlay {
         public static final int DEFAULT_MARGIN = 6;
 
         public Boolean enabled = true;
@@ -139,6 +141,30 @@ public final class UiSettings {
             offsetY = DEFAULT_MARGIN;
             anchorRight = false;
             anchorBottom = false;
+        }
+    }
+
+    public static final class Keystrokes extends InfoOverlay {
+        public boolean showWasd = true;
+        public boolean showMouse = true;
+        public boolean showSpace = true;
+        public int scale = 100;
+        public int opacity = 100;
+
+        public Keystrokes() {
+            enabled = false;
+            resetPosition();
+        }
+
+        public boolean hasElements() {
+            return showWasd || showMouse || showSpace;
+        }
+
+        @Override
+        public void resetPosition() {
+            super.resetPosition();
+            anchorRight = true;
+            offsetY = 44;
         }
     }
 
@@ -202,6 +228,11 @@ public final class UiSettings {
 
     public static final class Visuals {
         public int skySpeed = 100;
+        public String skyColor = "#7799DD";
+        public String skyImage = "";
+        public int skyBrightness = 100;
+        public int skyRotation;
+        public boolean panoramic;
         public Jump jump = new Jump();
         public Particles particles = new Particles();
         public Outline outline = new Outline();
@@ -331,6 +362,17 @@ public final class UiSettings {
         }
         hud.music.offsetX = Math.clamp(hud.music.offsetX, 0, 16_384);
         hud.music.offsetY = Math.clamp(hud.music.offsetY, 0, 16_384);
+        if (hud.keystrokes == null) {
+            hud.keystrokes = new Keystrokes();
+        }
+        Keystrokes keys = hud.keystrokes;
+        keys.enabled = Boolean.TRUE.equals(keys.enabled);
+        keys.scale = Math.clamp(keys.scale, 60, 180);
+        keys.opacity = Math.clamp(keys.opacity, 10, 100);
+        keys.offsetX = clamp(keys.offsetX, 0, 16_384, InfoOverlay.DEFAULT_MARGIN);
+        keys.offsetY = clamp(keys.offsetY, 0, 16_384, 44);
+        keys.anchorRight = !Boolean.FALSE.equals(keys.anchorRight);
+        keys.anchorBottom = Boolean.TRUE.equals(keys.anchorBottom);
         InfoOverlay overlay = hud.overlay;
         overlay.enabled = overlay.enabled == null ? Boolean.TRUE : overlay.enabled;
         overlay.offsetX = clamp(overlay.offsetX, 0, 16_384, InfoOverlay.DEFAULT_MARGIN);
@@ -354,6 +396,11 @@ public final class UiSettings {
         if (visuals == null) {
             visuals = defVisuals;
         }
+        visuals.skyBrightness = Math.clamp(visuals.skyBrightness, 0, 150);
+        visuals.skyRotation = Math.clamp(visuals.skyRotation, 0, 360);
+        if (visuals.skyImage == null) visuals.skyImage = "";
+        visuals.skyColor = optionalColor(visuals.skyColor);
+        if (visuals.skyColor == null) visuals.skyColor = defVisuals.skyColor;
         visuals.skySpeed = Math.clamp(visuals.skySpeed, 20, 250);
         if (visuals.jump == null) visuals.jump = defVisuals.jump;
         Jump jump = visuals.jump;
