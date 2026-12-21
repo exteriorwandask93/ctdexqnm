@@ -73,6 +73,28 @@ class ClientUpgradeTest {
     }
 
     @Test
+    void freshInstallLeavesKeystrokesOff() {
+        assertFalse(launch().settings().hud.keystrokes.enabled);
+    }
+
+    @Test
+    void legacyClickCounterFieldIsIgnoredWithoutResettingOtherPreferences() throws IOException {
+        Path path = Files.createDirectory(config.resolve("furrynixclient")).resolve("ui.json");
+        Files.writeString(path, """
+                {"schemaVersion":7,"hud":{"keystrokes":{"enabled":true,"showCps":false,
+                  "showMouse":false,"showSpace":true,"scale":125}}}
+                """);
+        var store = launch();
+        assertNull(store.lastBackup());
+        var keys = store.settings().hud.keystrokes;
+        assertTrue(keys.enabled);
+        assertTrue(keys.showWasd);
+        assertFalse(keys.showMouse);
+        assertTrue(keys.showSpace);
+        assertEquals(125, keys.scale);
+    }
+
+    @Test
     void v100DefaultsAreOptInAndNewSettingsRoundTrip() throws IOException {
         Path path = Files.createDirectory(config.resolve("furrynixclient")).resolve("ui.json");
         Files.writeString(path, """
@@ -81,11 +103,11 @@ class ClientUpgradeTest {
         var store = launch();
         var k = store.settings().hud.keystrokes;
         assertFalse(k.enabled);
-        assertTrue(k.showMouse && k.showCps && k.showSpace);
+        assertTrue(k.showMouse && k.showWasd && k.showSpace);
         assertEquals(100, k.scale);
         assertEquals(UiSettings.SkyPreset.SILVER_STORM, store.settings().visuals.sky);
         k.enabled = true;
-        k.showMouse = k.showCps = k.showSpace = false;
+        k.showMouse = k.showWasd = k.showSpace = false;
         k.scale = 140;
         k.opacity = 75;
         k.offsetX = 39;
@@ -109,7 +131,7 @@ class ClientUpgradeTest {
         assertTrue(copy.visuals.panoramic);
         var saved = copy.hud.keystrokes;
         assertTrue(saved.enabled);
-        assertFalse(saved.showMouse || saved.showCps || saved.showSpace);
+        assertFalse(saved.showMouse || saved.showWasd || saved.showSpace);
         assertEquals(140, saved.scale);
         assertEquals(75, saved.opacity);
         assertEquals(39, saved.offsetX);

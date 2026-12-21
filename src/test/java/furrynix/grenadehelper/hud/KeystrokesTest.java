@@ -2,21 +2,34 @@ package furrynix.grenadehelper.hud;
 
 import furrynix.grenadehelper.config.UiSettings;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class KeystrokesTest {
-    @Test
-    void optionalRowsRespectVisibility() {
+    @ParameterizedTest
+    @CsvSource({
+            "true,  false, false, 50, -1, -1",
+            "false, true,  false, 18,  0, -1",
+            "false, false, true,  16, -1,  0",
+            "true,  true,  false, 70, 52, -1",
+            "true,  false, true,  68, -1, 52",
+            "false, true,  true,  36,  0, 20",
+            "true,  true,  true,  88, 52, 72",
+            "false, false, false,  0, -1, -1"
+    })
+    void visibleRowsPackFromTheTop(boolean wasd, boolean mouse, boolean space, int height, int mouseY, int spaceY) {
         var keys = new UiSettings.Keystrokes();
-        assertEquals(94, Keystrokes.bounds(keys, 640, 360).height());
-        keys.showCps = false;
-        assertEquals(88, Keystrokes.bounds(keys, 640, 360).height());
-        keys.showMouse = false;
-        keys.showSpace = false;
-        var base = Keystrokes.bounds(keys, 640, 360);
-        assertEquals(50, base.height());
-        assertEquals(76, base.width());
+        keys.showWasd = wasd;
+        keys.showMouse = mouse;
+        keys.showSpace = space;
+        var bounds = Keystrokes.bounds(keys, 640, 360);
+        assertEquals(height > 0, keys.hasElements());
+        assertEquals(height == 0 ? 0 : 76, bounds.width());
+        assertEquals(height, bounds.height());
+        assertEquals(mouseY, bounds.mouseY());
+        assertEquals(spaceY, bounds.spaceY());
     }
 
     @Test
@@ -36,17 +49,5 @@ class KeystrokesTest {
         }
         var tiny = Keystrokes.bounds(keys, 80, 75);
         assertTrue(tiny.width() <= 80 && tiny.height() <= 75);
-    }
-
-    @Test
-    void countsSeparatePressesBetweenFramesForOneSecond() {
-        var clicks = new Keystrokes.Clicks();
-        clicks.press(0);
-        clicks.press(5);
-        clicks.press(300);
-        assertEquals(3, clicks.count(999));
-        assertEquals(2, clicks.count(1000));
-        assertEquals(1, clicks.count(1005));
-        assertEquals(0, clicks.count(1300));
     }
 }

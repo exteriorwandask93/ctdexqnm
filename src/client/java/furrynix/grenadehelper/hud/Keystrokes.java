@@ -15,14 +15,16 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.util.InputUtil;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.ArrayDeque;
-
 public final class Keystrokes {
-    private static final int WIDTH = 76;
+    private static final int GAP = 2;
+    private static final int KEY = 24;
+    private static final int WIDTH = 3 * KEY + 2 * GAP;
+    private static final int MOUSE_WIDTH = (WIDTH - GAP) / 2;
+    private static final int MOUSE_HEIGHT = 18;
+    private static final int SPACE_HEIGHT = 16;
     private static final int[] KEYS = {GLFW.GLFW_KEY_W, GLFW.GLFW_KEY_A, GLFW.GLFW_KEY_S, GLFW.GLFW_KEY_D, GLFW.GLFW_KEY_SPACE};
     private static final String[] LABELS = {"W", "A", "S", "D", "SPACE", "LMB", "RMB"};
     private static final Tween[] PRESS = new Tween[LABELS.length];
-    private static final Clicks[] CLICKS = {new Clicks(), new Clicks()};
 
     static {
         for (int i = 0; i < PRESS.length; i++) PRESS[i] = new Tween(0);
@@ -30,35 +32,23 @@ public final class Keystrokes {
 
     private Keystrokes() {}
 
-    static final class Clicks {
-        private final ArrayDeque<Long> times = new ArrayDeque<>();
-
-        void press(long now) {
-            count(now);
-            times.addLast(now);
-        }
-
-        int count(long now) {
-            while (!times.isEmpty() && times.getFirst() <= now - 1000) times.removeFirst();
-            return times.size();
-        }
-    }
-
-    public static void click(int button) {
-        if (button >= 0 && button < CLICKS.length && UiRuntime.settings().hud.keystrokes.enabled) {
-            CLICKS[button].press(System.nanoTime() / 1_000_000);
-        }
-    }
-
-    public record Bounds(int x, int y, int width, int height, float scale) {}
+    public record Bounds(int x, int y, int width, int height, float scale, int mouseY, int spaceY) {}
 
     public static Bounds bounds(UiSettings.Keystrokes k, int width, int height) {
-        int rows = 50 + (k.showMouse ? k.showCps ? 26 : 20 : 0) + (k.showSpace ? 18 : 0);
+        if (!k.hasElements() || width <= 0 || height <= 0) return new Bounds(0, 0, 0, 0, 0, -1, -1);
+
+        // Row offsets are local to the unscaled overlay; only visible rows contribute a gap.
+        int next = k.showWasd ? 2 * (KEY + GAP) : 0;
+        int mouseY = k.showMouse ? next : -1;
+        if (k.showMouse) next += MOUSE_HEIGHT + GAP;
+        int spaceY = k.showSpace ? next : -1;
+        if (k.showSpace) next += SPACE_HEIGHT + GAP;
+        int rows = next - GAP;
         float scale = Math.min(k.scale / 100F, Math.min(width / (float) WIDTH, height / (float) rows));
         int w = Math.min(width, (int) Math.ceil(WIDTH * scale));
         int h = Math.min(height, (int) Math.ceil(rows * scale));
         var pos = InfoOverlayLayout.resolve(k, width, height, w, h);
-        return new Bounds(pos.x(), pos.y(), w, h, scale);
+        return new Bounds(pos.x(), pos.y(), w, h, scale, mouseY, spaceY);
     }
 
     public static int snap(int value, int available) {
@@ -78,26 +68,26 @@ public final class Keystrokes {
 
     public static void draw(DrawContext ctx, Bounds b, float alpha, boolean selected) {
         var k = UiRuntime.settings().hud.keystrokes;
+        if (b.width() == 0 || b.height() == 0) return;
         var m = ctx.getMatrices();
         m.pushMatrix();
         m.translate(b.x(), b.y());
         m.scale(b.scale(), b.scale());
         alpha *= k.opacity / 100F;
-        tile(ctx, 0, 26, 0, 24, 24, alpha, false);
-        for (int i = 1; i <= 3; i++) tile(ctx, i, (i - 1) * 26, 26, 24, 24, alpha, false);
-        int y = 52;
-        if (k.showMouse) {
-            int h = k.showCps ? 24 : 18;
-            tile(ctx, 5, 0, y, 37, h, alpha, k.showCps);
-            tile(ctx, 6, 39, y, 37, h, alpha, k.showCps);
-            y += h + 2;
+        if (k.showWasd) {
+            tile(ctx, 0, KEY + GAP, 0, KEY, KEY, alpha);
+            for (int i = 1; i <= 3; i++) tile(ctx, i, (i - 1) * (KEY + GAP), KEY + GAP, KEY, KEY, alpha);
         }
-        if (k.showSpace) tile(ctx, 4, 0, y, WIDTH, 16, alpha, false);
+        if (b.mouseY() >= 0) {
+            tile(ctx, 5, 0, b.mouseY(), MOUSE_WIDTH, MOUSE_HEIGHT, alpha);
+            tile(ctx, 6, MOUSE_WIDTH + GAP, b.mouseY(), MOUSE_WIDTH, MOUSE_HEIGHT, alpha);
+        }
+        if (b.spaceY() >= 0) tile(ctx, 4, 0, b.spaceY(), WIDTH, SPACE_HEIGHT, alpha);
         m.popMatrix();
         if (selected) GlassRenderer.ring(ctx, b.x(), b.y(), b.width(), b.height(), 5, ThemeTokens.current().focus);
     }
 
-    private static void tile(DrawContext ctx, int i, int x, int y, int w, int h, float alpha, boolean cps) {
+    private static void tile(DrawContext ctx, int i, int x, int y, int w, int h, float alpha) {
         var client = MinecraftClient.getInstance();
         var window = client.getWindow();
         boolean down = client.currentScreen == null && client.isWindowFocused() && (i < KEYS.length
@@ -109,11 +99,7 @@ public final class Keystrokes {
         int fill = Colors.mix(t.solid ? t.shell : Colors.withAlpha(t.shell, 198), t.accent, press * 0.55F);
         GlassRenderer.panel(ctx, x, y, w, h, radius, Colors.mulAlpha(fill, alpha));
         GlassRenderer.ring(ctx, x, y, w, h, radius, Colors.mulAlpha(Colors.mix(t.strokeDefault, t.accent, press), alpha));
-        Fonts.drawCenteredBoth(ctx, LABELS[i], i < 4 ? Fonts.Kind.BODY : Fonts.Kind.BADGE, x, y, w, cps ? 14 : h,
+        Fonts.drawCenteredBoth(ctx, LABELS[i], i < 4 ? Fonts.Kind.BODY : Fonts.Kind.BADGE, x, y, w, h,
                 Colors.mulAlpha(t.textPrimary, alpha));
-        if (cps) {
-            int count = CLICKS[i - 5].count(System.nanoTime() / 1_000_000);
-            Fonts.drawCenteredBoth(ctx, count + " CPS", Fonts.Kind.BADGE, x, y + 11, w, 11, Colors.mulAlpha(t.textSecondary, alpha));
-        }
     }
 }

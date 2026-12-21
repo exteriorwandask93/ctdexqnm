@@ -63,7 +63,9 @@ public final class OverlayMoveScreen extends GhScreen {
         UiSettings.Hud hud = UiRuntime.settings().hud;
         if (focus != Target.INFO && hud.overlay.enabled) root.add(new Handle(Target.INFO));
         if (focus != Target.MUSIC && hud.music.enabled) root.add(new Handle(Target.MUSIC));
-        if (focus != Target.KEYSTROKES && hud.keystrokes.enabled) root.add(new Handle(Target.KEYSTROKES));
+        if (focus != Target.KEYSTROKES && hud.keystrokes.enabled && hud.keystrokes.hasElements()) {
+            root.add(new Handle(Target.KEYSTROKES));
+        }
         selected = root.add(new Handle(focus));
     }
 

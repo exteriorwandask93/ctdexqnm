@@ -9,7 +9,6 @@
     "GameRendererMixin",
     "HeldItemRendererMixin",
     "JumpCircleMixin",
-    "MouseMixin",
     "NativeImageMixin",
     "SkyRenderingMixin",
     "WorldMixin",

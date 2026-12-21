@@ -145,8 +145,8 @@ public final class UiSettings {
     }
 
     public static final class Keystrokes extends InfoOverlay {
+        public boolean showWasd = true;
         public boolean showMouse = true;
-        public boolean showCps = true;
         public boolean showSpace = true;
         public int scale = 100;
         public int opacity = 100;
@@ -154,6 +154,10 @@ public final class UiSettings {
         public Keystrokes() {
             enabled = false;
             resetPosition();
+        }
+
+        public boolean hasElements() {
+            return showWasd || showMouse || showSpace;
         }
 
         @Override

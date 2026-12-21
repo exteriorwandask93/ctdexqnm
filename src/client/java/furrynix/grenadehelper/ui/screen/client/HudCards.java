@@ -85,10 +85,10 @@ final class HudCards {
         out.add(music);
 
         GhModuleCard strokes = new GhModuleCard(ClientModules.byId("keystrokes"), false);
+        strokes.row(VisualsCards.toggle(() -> Tr.t("fc.ui.keystrokes.wasd"), () -> s().hud.keystrokes.showWasd,
+                value -> s().hud.keystrokes.showWasd = value));
         strokes.row(VisualsCards.toggle(() -> Tr.t("fc.ui.keystrokes.mouse"), () -> s().hud.keystrokes.showMouse,
                 value -> s().hud.keystrokes.showMouse = value));
-        strokes.row(VisualsCards.toggle(() -> Tr.t("fc.ui.keystrokes.cps"), () -> s().hud.keystrokes.showCps,
-                value -> s().hud.keystrokes.showCps = value));
         strokes.row(VisualsCards.toggle(() -> Tr.t("fc.ui.keystrokes.space"), () -> s().hud.keystrokes.showSpace,
                 value -> s().hud.keystrokes.showSpace = value));
         strokes.row(slider("fc.ui.keystrokes.scale", 60, 180, 5, () -> s().hud.keystrokes.scale,
@@ -97,7 +97,8 @@ final class HudCards {
                 value -> s().hud.keystrokes.opacity = (int) value, HudCards::percent));
         strokes.row(new GhModuleCard.Actions(GhButton.of("fc.ui.keystrokes.move", GhButton.Variant.PRIMARY, () -> {
             if (host.client() != null) host.client().setScreen(new OverlayMoveScreen(host, OverlayMoveScreen.Target.KEYSTROKES));
-        })), GhModuleCard.Actions.HEIGHT);
+        }).enabledWhen(() -> s().hud.keystrokes.hasElements(), () -> Tr.t("fc.ui.keystrokes.empty"))),
+                GhModuleCard.Actions.HEIGHT);
         out.add(strokes);
 
         GhModuleCard afk = new GhModuleCard(ClientModules.byId("afk"), false);
