@@ -45,6 +45,6 @@ public final class ClientModule {
 
     /** Whether a toggle key can be assigned in the menu. */
     public boolean bindable() {
-        return toggleable() && !id.equals("music");
+        return toggleable() && !id.equals("music") && !id.equals("tiktok");
     }
 }

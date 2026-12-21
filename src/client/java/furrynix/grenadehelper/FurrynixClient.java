@@ -3,6 +3,8 @@ package furrynix.grenadehelper;
 import furrynix.grenadehelper.afk.AntiAfkController;
 import furrynix.grenadehelper.auth.SupabaseAccessController;
 import furrynix.grenadehelper.config.UiSettingsStore;
+import furrynix.grenadehelper.display.WindowsDisplay;
+import furrynix.grenadehelper.hud.TikTokOverlay;
 import furrynix.grenadehelper.hud.InfoOverlay;
 import furrynix.grenadehelper.hud.Keystrokes;
 import furrynix.grenadehelper.hud.MusicOverlay;
@@ -45,6 +47,9 @@ public final class FurrynixClient implements ClientModInitializer {
         UiRuntime.install(uiSettings);
         SkyImages.refresh();
         MusicOverlay.registerInput();
+        if (WindowsDisplay.supported()) {
+            Runtime.getRuntime().addShutdownHook(new Thread(FurrynixClient::stopWindowsFeatures, "Furrynix desktop restore"));
+        }
         access.initialize(playerIdentity(MinecraftClient.getInstance()));
         openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.furrynixclient.open",
@@ -61,6 +66,7 @@ public final class FurrynixClient implements ClientModInitializer {
             if (client.world == null) {
                 WorldEffects.reset();
             }
+            TikTokOverlay.tick(client, ready);
             MusicOverlay.tick(access);
             AntiAfkController.tick(client, Boolean.TRUE.equals(uiSettings.settings().afk.enabled));
             handleKeys(client);
@@ -69,6 +75,7 @@ public final class FurrynixClient implements ClientModInitializer {
             }
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            stopWindowsFeatures();
             MusicOverlay.shutdown();
             SkyImages.close();
             MenuBlur.restore(client);
@@ -85,6 +92,15 @@ public final class FurrynixClient implements ClientModInitializer {
                         MusicOverlay.renderHud(context, access);
                     }
                 });
+    }
+
+    private static void stopWindowsFeatures() {
+        if (!WindowsDisplay.supported()) return;
+        try {
+            WindowsDisplay.shutdown();
+        } finally {
+            TikTokOverlay.shutdown();
+        }
     }
 
     public static SupabaseAccessController access() {

@@ -2,7 +2,10 @@ package furrynix.grenadehelper.ui.screen.client;
 
 import furrynix.grenadehelper.FurrynixClient;
 import furrynix.grenadehelper.afk.AntiAfkController;
+import furrynix.grenadehelper.config.TikTokProxy;
 import furrynix.grenadehelper.config.UiSettings;
+import furrynix.grenadehelper.display.WindowsDisplay;
+import furrynix.grenadehelper.hud.TikTokOverlay;
 import furrynix.grenadehelper.hud.MusicOverlay;
 import furrynix.grenadehelper.ui.ClientConfigScreen;
 import furrynix.grenadehelper.ui.OverlayMoveScreen;
@@ -15,12 +18,14 @@ import furrynix.grenadehelper.ui.core.Tr;
 import furrynix.grenadehelper.ui.core.UiRuntime;
 import furrynix.grenadehelper.ui.module.ClientModules;
 import furrynix.grenadehelper.ui.widget.GhAccordion;
+import furrynix.grenadehelper.ui.widget.GhBindChip;
 import furrynix.grenadehelper.ui.widget.GhButton;
 import furrynix.grenadehelper.ui.widget.GhFieldRow;
 import furrynix.grenadehelper.ui.widget.GhKeyHint;
 import furrynix.grenadehelper.ui.widget.GhModuleCard;
 import furrynix.grenadehelper.ui.widget.GhSegmented;
 import furrynix.grenadehelper.ui.widget.GhSlider;
+import furrynix.grenadehelper.ui.widget.GhTextField;
 import furrynix.grenadehelper.ui.widget.GhToastHost;
 import net.minecraft.client.gui.screen.option.KeybindsScreen;
 import net.minecraft.client.option.KeyBinding;
@@ -101,6 +106,35 @@ final class HudCards {
                 GhModuleCard.Actions.HEIGHT);
         out.add(strokes);
 
+        GhModuleCard tiktok = new GhModuleCard(ClientModules.byId("tiktok"), false);
+        tiktok.row(new GhModuleCard.Note(TikTokOverlay::status, 5));
+        if (WindowsDisplay.supported()) {
+            tiktok.row(GhFieldRow.inline(() -> Tr.t("fc.ui.tiktok.interact"),
+                    new GhBindChip(() -> ClientModules.keyName(ClientModules.bind(TikTokOverlay.BIND)),
+                            key -> ClientModules.setBind(TikTokOverlay.BIND, key)), 64, GhBindChip.HEIGHT));
+            tiktok.row(slider("fc.ui.tiktok.opacity", 10, 100, 5, () -> s().hud.tiktokOpacity,
+                    value -> s().hud.tiktokOpacity = (int) value, HudCards::percent));
+            tiktok.row(slider("fc.ui.tiktok.width", 60, 240, 3, () -> s().hud.tiktokWidth,
+                    value -> s().hud.tiktokWidth = (int) value, value -> Math.round(value) + " px"));
+            tiktok.row(VisualsCards.toggle(() -> Tr.t("fc.ui.tiktok.stretch"), () -> s().hud.tiktokStretchCompensate,
+                    value -> s().hud.tiktokStretchCompensate = value));
+            ProxyField proxy = new ProxyField();
+            tiktok.row(GhFieldRow.stacked(() -> Tr.t("fc.ui.tiktok.proxy"), proxy, 18));
+            tiktok.row(new GhModuleCard.Note(proxy::hint, 3));
+            tiktok.row(new GhModuleCard.Actions(
+                    GhButton.of("fc.ui.tiktok.proxy_apply", GhButton.Variant.SECONDARY, proxy::apply),
+                    GhButton.of("fc.ui.tiktok.proxy_clear", GhButton.Variant.GHOST, proxy::clear)), GhModuleCard.Actions.HEIGHT);
+            tiktok.row(new GhModuleCard.Actions(GhButton.of("fc.ui.tiktok.move", GhButton.Variant.SECONDARY, () -> {
+                if (host.client() != null) host.client().setScreen(new OverlayMoveScreen(host, OverlayMoveScreen.Target.TIKTOK));
+            }).enabledWhen(() -> s().hud.tiktokEnabled, () -> Tr.t("fc.ui.tiktok.enable"))), GhModuleCard.Actions.HEIGHT);
+            tiktok.row(new GhModuleCard.Actions(GhButton.of("fc.ui.tiktok.focus", GhButton.Variant.PRIMARY, TikTokOverlay::focus)
+                    .enabledWhen(TikTokOverlay::canFocus, () -> s().hud.tiktokEnabled ? TikTokOverlay.status()
+                            : Tr.t("fc.ui.tiktok.enable"))), GhModuleCard.Actions.HEIGHT);
+            tiktok.row(new GhModuleCard.Actions(GhButton.of("fc.ui.tiktok.reset", GhButton.Variant.DANGER, TikTokOverlay::reset)
+                    .twoStep().enabledWhen(TikTokOverlay::canReset, TikTokOverlay::status)), GhModuleCard.Actions.HEIGHT);
+        }
+        out.add(tiktok);
+
         GhModuleCard afk = new GhModuleCard(ClientModules.byId("afk"), false);
         afk.row(new GhModuleCard.Note(() -> Tr.t("fc.ui.hud.afk_note"), 3));
         afk.row(new GhModuleCard.Note(HudCards::afkStatus, 1).color(() -> Boolean.TRUE.equals(s().afk.enabled)
@@ -112,6 +146,61 @@ final class HudCards {
         keys.row(new Keybinds(host), Keybinds.HEIGHT);
         keys.keyword(() -> Tr.t("fc.ui.hud.key_menu"));
         out.add(keys);
+    }
+
+    private static final class ProxyField extends GhTextField {
+        private boolean invalid;
+
+        ProxyField() {
+            maxLength(TikTokProxy.MAX_LENGTH);
+            clearButton(false);
+            placeholder(() -> Tr.t("fc.ui.tiktok.proxy_placeholder"));
+            setText(s().hud.tiktokProxy);
+            onChange(value -> {
+                invalid = TikTokProxy.normalize(value).isEmpty();
+                setState(State.IDLE, null);
+            });
+            onEscape(() -> {
+                setText(s().hud.tiktokProxy);
+                invalid = false;
+                setState(State.IDLE, null);
+            });
+            onSubmit(value -> apply());
+        }
+
+        @Override
+        public void insert(String raw, boolean typing) {
+            // Reject pasted controls and oversize values before the single-line field strips or truncates them.
+            if (raw.length() > TikTokProxy.MAX_LENGTH - text().length() + selectedText().length()
+                    || raw.chars().anyMatch(c -> c < 32 || c > 126)) {
+                invalid = true;
+                setState(State.ERROR, null);
+                return;
+            }
+            super.insert(raw, typing);
+        }
+
+        String hint() {
+            return Tr.t(invalid ? "fc.ui.tiktok.proxy_invalid" : "fc.ui.tiktok.proxy_hint");
+        }
+
+        void clear() {
+            invalid = false;
+            setText("");
+            apply();
+        }
+
+        void apply() {
+            if (invalid) {
+                setState(State.ERROR, null);
+                return;
+            }
+            TikTokProxy.normalize(text()).ifPresent(value -> {
+                if (!value.equals(s().hud.tiktokProxy)) edit(() -> s().hud.tiktokProxy = value);
+                setText(value);
+                setState(State.SUCCESS, null);
+            });
+        }
     }
 
     private static UiSettings s() {

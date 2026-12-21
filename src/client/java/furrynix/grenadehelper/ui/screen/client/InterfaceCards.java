@@ -3,6 +3,7 @@ package furrynix.grenadehelper.ui.screen.client;
 import furrynix.grenadehelper.config.ThemeCode;
 import furrynix.grenadehelper.config.ThemePresets;
 import furrynix.grenadehelper.config.UiSettings;
+import furrynix.grenadehelper.display.WindowsDisplay;
 import furrynix.grenadehelper.ui.ClientConfigScreen;
 import furrynix.grenadehelper.ui.core.GhContainer;
 import furrynix.grenadehelper.ui.core.GhMouse;
@@ -74,6 +75,17 @@ final class InterfaceCards {
                 GhModuleCard.Actions.HEIGHT);
         theme.keyword(() -> Tr.t("fc.ui.appearance.copy_code")).keyword(() -> Tr.t("fc.ui.appearance.paste_code"));
         out.add(theme);
+
+        GhModuleCard display = new GhModuleCard(ClientModules.byId("display"), false);
+        if (WindowsDisplay.supported()) {
+            display.row(VisualsCards.toggle(() -> Tr.t("fc.ui.display.borderless"),
+                    () -> s().display.borderlessFullscreen, value -> s().display.borderlessFullscreen = value));
+            display.row(VisualsCards.toggle(() -> Tr.t("fc.ui.display.switch"),
+                    () -> s().display.autoSwitchDisplayMode, value -> s().display.autoSwitchDisplayMode = value));
+            display.row(GhFieldRow.stacked(() -> Tr.t("fc.ui.display.mode"), new DisplayModePicker(), 20));
+        }
+        display.row(new GhModuleCard.Note(DisplayModePicker::status, 5));
+        out.add(display);
 
         GhModuleCard accent = new GhModuleCard(ClientModules.byId("accent"), false);
         accent.row(GhFieldRow.stacked(() -> Tr.t("fc.ui.appearance.accent"), new AccentRow(), 16)

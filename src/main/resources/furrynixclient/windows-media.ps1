@@ -38,6 +38,7 @@ $manager = Await-Result ($managerType::RequestAsync()) $managerType
 $lastCover = $null
 while ($null -ne ($request = $requests.ReadLine())) {
     try {
+        $poll = $request -eq 'track' -or $request -eq 'cover'
         $parts = $request.Split(' ')
         if ($request -match '^SEEK ([0-9]+)$') {
             if (!$session) { throw 'No session' }
@@ -73,6 +74,21 @@ while ($null -ne ($request = $requests.ReadLine())) {
         $playback = $session.GetPlaybackInfo()
         if ([string]$playback.PlaybackStatus -notin 'Playing','Paused') { throw 'No track' }
         $media = Await-Result ($session.TryGetMediaPropertiesAsync()) $mediaType
+        # Keep transport commands on the displayed session. On polls, prefer another player over TikTok.
+        if ($poll -and ($session.SourceAppUserModelId -match 'TikTok' -or $media.Title -match 'TikTok')) {
+            foreach ($other in $manager.GetSessions()) {
+                try {
+                    $info = $other.GetPlaybackInfo()
+                    if ([string]$info.PlaybackStatus -notin 'Playing','Paused' -or $other.SourceAppUserModelId -match 'TikTok') { continue }
+                    $item = Await-Result ($other.TryGetMediaPropertiesAsync()) $mediaType
+                    if (!$item.Title -or $item.Title -match 'TikTok') { continue }
+                    $session = $other
+                    $playback = $info
+                    $media = $item
+                    if ($info.PlaybackStatus -eq 'Playing') { break }
+                } catch {}
+            }
+        }
         if ([string]::IsNullOrWhiteSpace($media.Title)) { throw 'No title' }
         $playing = $playback.PlaybackStatus -eq 'Playing'
         $rate = if ($playback.PlaybackRate -gt 0) { $playback.PlaybackRate } else { 1.0 }
