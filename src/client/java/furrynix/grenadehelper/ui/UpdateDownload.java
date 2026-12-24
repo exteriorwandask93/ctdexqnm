@@ -9,15 +9,16 @@ import net.minecraft.util.Util;
 
 import java.net.URI;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
- * Opens the server-signed update link in the system browser. Signed URLs are short-lived, so a stale link is
- * refreshed through a forced access check first and opened once the new one arrives.
+ * Shares short-lived link refresh between browser downloads and the title-screen installer.
  */
 final class UpdateDownload {
     private static final long PENDING_MS = 10_000L;
 
     private final SupabaseAccessController access;
+    private Consumer<UpdateInfo> pending;
     private long pendingUntil = -1L;
 
     UpdateDownload(SupabaseAccessController access) {
@@ -25,27 +26,41 @@ final class UpdateDownload {
     }
 
     void open(GhToastHost toasts) {
+        request(info -> {
+            browser(info);
+            toasts.show(Tr.t("fc.ui.update.opening"), GhToastHost.Kind.INFO);
+        });
+        if (pending != null) toasts.show(Tr.t("fc.ui.update.preparing"), GhToastHost.Kind.INFO);
+    }
+
+    void request(Consumer<UpdateInfo> action) {
         Optional<UpdateInfo> fresh = freshUpdate();
         if (fresh.isPresent()) {
-            launch(fresh.get(), toasts);
+            pending = null;
+            action.accept(fresh.get());
             return;
         }
+        pending = action;
         access.requestRefresh(true);
         pendingUntil = AnimClock.now() + PENDING_MS;
-        toasts.show(Tr.t("fc.ui.update.preparing"), GhToastHost.Kind.INFO);
     }
 
     void tick(GhToastHost toasts) {
-        if (pendingUntil < 0L) {
-            return;
-        }
+        if (pollExpired()) toasts.show(Tr.t("fc.ui.update.unavailable"), GhToastHost.Kind.WARNING);
+    }
+
+    boolean pollExpired() {
+        if (pending == null) return false;
         Optional<UpdateInfo> fresh = freshUpdate();
         if (fresh.isPresent()) {
-            launch(fresh.get(), toasts);
+            var action = pending;
+            pending = null;
+            action.accept(fresh.get());
         } else if (AnimClock.now() >= pendingUntil && !access.snapshot().requestInFlight()) {
-            pendingUntil = -1L;
-            toasts.show(Tr.t("fc.ui.update.unavailable"), GhToastHost.Kind.WARNING);
+            pending = null;
+            return true;
         }
+        return false;
     }
 
     private Optional<UpdateInfo> freshUpdate() {
@@ -53,9 +68,7 @@ final class UpdateDownload {
         return access.update().filter(info -> info.downloadFresh(now));
     }
 
-    private void launch(UpdateInfo info, GhToastHost toasts) {
-        pendingUntil = -1L;
+    static void browser(UpdateInfo info) {
         Util.getOperatingSystem().open(URI.create(info.downloadUrl()));
-        toasts.show(Tr.t("fc.ui.update.opening"), GhToastHost.Kind.INFO);
     }
 }

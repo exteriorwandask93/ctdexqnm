@@ -91,6 +91,12 @@ final class VisualsCards {
         }).icon(Icons.UNDO)), GhModuleCard.Actions.HEIGHT);
         lighting.row(new GhModuleCard.Note(VisualsCards::lightingNote, 6));
         out.add(lighting);
+
+        GhModuleCard blur = new GhModuleCard(ClientModules.byId("motion_blur"), false);
+        blur.row(slider("blur_strength", 5, 100, 1, () -> v().motionBlurStrength,
+                value -> v().motionBlurStrength = value, HudCards::percent));
+        blur.row(new GhModuleCard.Note(() -> Tr.t("fc.ui.visuals.blur_note"), 3));
+        out.add(blur);
         effects(out);
     }
 

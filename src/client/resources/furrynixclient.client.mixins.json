@@ -12,6 +12,7 @@
     "MinecraftClientMixin",
     "NativeImageMixin",
     "SkyRenderingMixin",
+    "TitleScreenMixin",
     "WindowMixin",
     "WorldMixin",
     "WorldRendererMixin"

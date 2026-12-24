@@ -11,6 +11,21 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ReleaseInstallerTest {
     @Test
+    void postExitInstallerRejectsAChangedDownloadBeforeMovingAnyMod(@TempDir Path dir) throws Exception {
+        Path mods = Files.createDirectory(dir.resolve("mods"));
+        Path current = Files.writeString(mods.resolve("furrynix-client-1.2.1-release-obf.jar"), "installed");
+        Path staged = Files.writeString(dir.resolve("furrynix-client-1.3.0-release-obf.jar"), "downloaded");
+        String[] args = {"--after-exit", "2147483647", staged.toString(), mods.toString(), "1.3.0", ReleaseInstaller.digest(staged)};
+        Files.writeString(staged, "changed");
+        assertThrows(IOException.class, () -> ReleaseInstaller.main(args));
+        assertEquals("installed", Files.readString(current));
+        Files.writeString(staged, "downloaded");
+        ReleaseInstaller.main(args);
+        assertEquals("downloaded", Files.readString(mods.resolve(staged.getFileName())));
+        assertFalse(Files.exists(current));
+    }
+
+    @Test
     void upgradesOnlyReleaseArtifactsAndIsIdempotent(@TempDir Path dir) throws IOException {
         Path mods = Files.createDirectory(dir.resolve("mods"));
         Path source = Files.writeString(dir.resolve("furrynix-client-1.0.0-release-obf.jar"), "new");

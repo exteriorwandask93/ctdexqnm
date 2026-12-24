@@ -27,6 +27,8 @@ public final class ClientModules {
                     value -> edit(() -> s().visuals.atmosphere = value)),
             new ClientModule("lighting", VISUALS, Icons.APPEARANCE, () -> Boolean.TRUE.equals(s().visuals.lighting.enabled),
                     value -> edit(() -> s().visuals.lighting.enabled = value)),
+            new ClientModule("motion_blur", VISUALS, Icons.LAYERS, () -> s().visuals.motionBlurEnabled,
+                    value -> edit(() -> s().visuals.motionBlurEnabled = value)),
             new ClientModule("jump", VISUALS, Icons.EXPAND, () -> s().visuals.jump.enabled,
                     value -> edit(() -> s().visuals.jump.enabled = value)),
             new ClientModule("world_particles", VISUALS, Icons.SPARKLE, () -> s().visuals.particles.enabled,

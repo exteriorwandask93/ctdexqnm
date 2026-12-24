@@ -4,11 +4,14 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.concurrent.TimeUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/** Run the browser download with Minecraft closed, before Fabric discovers either mod ID. */
+/** Standalone installer: only JDK dependencies, so it can run after Fabric exits. */
 public final class ReleaseInstaller {
     private static final Pattern RELEASE = Pattern.compile(
             "(?:grenadehelper-0\\.1\\.\\d+|furrynix-client-\\d+\\.\\d+\\.\\d+)-release-obf\\.jar");
@@ -17,6 +20,14 @@ public final class ReleaseInstaller {
     }
 
     public static void main(String[] args) throws Exception {
+        if (args.length == 6 && "--after-exit".equals(args[0])) {
+            var game = ProcessHandle.of(Long.parseLong(args[1]));
+            if (game.isPresent()) game.get().onExit().get(3, TimeUnit.MINUTES);
+            Path source = Path.of(args[2]);
+            if (!digest(source).equals(args[5])) throw new IOException("Staged release changed");
+            install(source, Path.of(args[3]), args[4]);
+            return;
+        }
         if (args.length != 1) {
             throw new IllegalArgumentException("Close Minecraft, then run: java -jar <Furrynix Client release.jar> <mods directory>");
         }
@@ -24,6 +35,15 @@ public final class ReleaseInstaller {
         String version = ReleaseInstaller.class.getPackage().getImplementationVersion();
         install(source, Path.of(args[0]), version);
         System.out.println("Installed Furrynix Client v" + version);
+    }
+
+    public static String digest(Path file) throws Exception {
+        var hash = MessageDigest.getInstance("SHA-256");
+        try (var in = Files.newInputStream(file)) {
+            byte[] buffer = new byte[65536];
+            for (int n; (n = in.read(buffer)) != -1;) hash.update(buffer, 0, n);
+        }
+        return HexFormat.of().formatHex(hash.digest());
     }
 
     static void install(Path source, Path mods, String version) throws IOException {

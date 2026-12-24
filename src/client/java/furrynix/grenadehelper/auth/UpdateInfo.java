@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 
 /**
  * Server-announced release state. {@code downloadUrl} is a short-lived signed Storage URL that the server only
- * sends to allowlisted devices; it is opened in the system browser, never downloaded by the mod.
+ * sends to allowlisted devices. Only the official release path supports direct installation.
  */
 public record UpdateInfo(
         String currentVersion,

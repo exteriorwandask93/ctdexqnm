@@ -28,7 +28,7 @@ class SkyShaderTest {
     }
 
     @Test
-    void compilePackagedSkyStagesWithMinecraftIncludes() throws IOException {
+    void compilePackagedSkyAndMotionBlurStagesWithMinecraftIncludes() throws IOException {
         long compiler = shaderc_compiler_initialize();
         long options = shaderc_compile_options_initialize();
         try {
@@ -38,6 +38,10 @@ class SkyShaderTest {
             compile(compiler, options, source("vsh"), shaderc_vertex_shader, "custom_sky.vsh");
             // A single fragment program dispatches every preset via its uniform.
             compile(compiler, options, source("fsh"), shaderc_fragment_shader, "custom_sky.fsh");
+            compile(compiler, options, resource("/assets/minecraft/shaders/core/screenquad.vsh"),
+                    shaderc_vertex_shader, "screenquad.vsh");
+            compile(compiler, options, resource("/assets/furrynixclient/shaders/core/motion_blur.fsh"),
+                    shaderc_fragment_shader, "motion_blur.fsh");
         } finally {
             shaderc_compile_options_release(options);
             shaderc_compiler_release(compiler);

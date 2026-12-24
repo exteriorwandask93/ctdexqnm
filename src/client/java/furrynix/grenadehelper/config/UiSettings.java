@@ -66,6 +66,7 @@ public final class UiSettings {
     public enum Section { ALL, VISUALS, HUD, INTERFACE, FAVORITES }
 
     public static final class Theme {
+        public boolean customMainMenu = true;
         public String accent = "#4168FF";
         public Density density = Density.COMFORTABLE;
         public Boolean customFont = true;
@@ -244,6 +245,8 @@ public final class UiSettings {
     }
 
     public static final class Visuals {
+        public boolean motionBlurEnabled;
+        public int motionBlurStrength = 45;
         public int skySpeed = 100;
         public String skyColor = "#7799DD";
         public String skyImage = "";
@@ -430,6 +433,7 @@ public final class UiSettings {
         if (visuals.skyImage == null) visuals.skyImage = "";
         visuals.skyColor = optionalColor(visuals.skyColor);
         if (visuals.skyColor == null) visuals.skyColor = defVisuals.skyColor;
+        visuals.motionBlurStrength = Math.clamp(visuals.motionBlurStrength, 5, 100);
         visuals.skySpeed = Math.clamp(visuals.skySpeed, 20, 250);
         if (visuals.jump == null) visuals.jump = defVisuals.jump;
         Jump jump = visuals.jump;

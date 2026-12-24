@@ -39,6 +39,7 @@ public final class SupabaseAccessController {
     /** A waiting request is re-checked often, so approval shows up without restarting the game. */
     private static final long PENDING_POLL_NANOS = 60_000_000_000L;
 
+    public static final String RELEASE_ORIGIN = "https://ovpqyaprfdlhnvtblate.supabase.co";
     private final AccessConfig config;
     private final DeviceFingerprint fingerprint;
     private final ExecutorService executor;
@@ -591,7 +592,7 @@ public final class SupabaseAccessController {
 
     private static final class AccessConfig {
         @SerializedName("supabaseUrl")
-        private String supabaseUrl = "https://ovpqyaprfdlhnvtblate.supabase.co";
+        private String supabaseUrl = RELEASE_ORIGIN;
         @SerializedName("publishableKey")
         private String publishableKey = "sb_publishable_6v7iVZqNNlHulOS_RW1OZA_BnX4Bt8j";
         @SerializedName("functionName")

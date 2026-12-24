@@ -74,6 +74,8 @@ final class InterfaceCards {
                 GhButton.of("fc.ui.appearance.paste_code", GhButton.Variant.SECONDARY, () -> pasteThemeCode(host)).icon(Icons.DOWNLOAD)),
                 GhModuleCard.Actions.HEIGHT);
         theme.keyword(() -> Tr.t("fc.ui.appearance.copy_code")).keyword(() -> Tr.t("fc.ui.appearance.paste_code"));
+        theme.row(VisualsCards.toggle(() -> Tr.t("fc.ui.interface.custom_main_menu"), () -> s().theme.customMainMenu,
+                value -> s().theme.customMainMenu = value));
         out.add(theme);
 
         GhModuleCard display = new GhModuleCard(ClientModules.byId("display"), false);

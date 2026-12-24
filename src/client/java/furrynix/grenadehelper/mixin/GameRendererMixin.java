@@ -3,6 +3,7 @@ package furrynix.grenadehelper.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import furrynix.grenadehelper.visuals.HandOutline;
+import furrynix.grenadehelper.visuals.MotionBlur;
 import furrynix.grenadehelper.visuals.WorldGradePass;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -43,12 +44,19 @@ abstract class GameRendererMixin {
 
     @Inject(method = "close", at = @At("HEAD"))
     private void gh$closeOutline(CallbackInfo ci) {
+        MotionBlur.close();
         HandOutline.close();
+    }
+
+    @Inject(method = "render", at = @At("HEAD"))
+    private void fc$beginFrame(RenderTickCounter tickCounter, boolean tick, CallbackInfo ci) {
+        MotionBlur.beginFrame(client);
     }
 
     @Inject(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/render/WorldRenderer;drawEntityOutlinesFramebuffer()V", shift = At.Shift.AFTER))
     private void gh$gradeWorld(RenderTickCounter tickCounter, boolean tick, CallbackInfo ci) {
         WorldGradePass.apply(client.getFramebuffer());
+        MotionBlur.apply(client);
     }
 }
